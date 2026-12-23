@@ -71,6 +71,21 @@
 .wheel-table th.t { color: var(--transit-color); }
 .wheel-table td { font-size: 12px; padding: 6px; border-top: 1px solid rgba(26,42,74,0.07); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .wheel-table .r { color: #c0392b; font-weight: 700; margin-left: 3px; }
+.wheel-side { width: 350px; max-width: 100%; }
+.wheel-side .wheel-table { width: 100%; }
+.wheel-table .h { color: var(--muted); font-size: 10.5px; margin-left: 4px; }
+.house-pick { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; margin: 10px 0 8px; }
+.house-pick button { border: 1.5px solid rgba(26,42,74,0.2); background: #fff; color: var(--navy); border-radius: 5px; padding: 6px 0; font-size: 12px; font-weight: 700; font-family: sans-serif; cursor: pointer; }
+.house-pick button.active { background: var(--gold); border-color: var(--gold); color: #fff; }
+.house-hint { font-size: 12px; color: var(--muted); font-family: sans-serif; line-height: 1.6; }
+.hcard { background: #fff; border: 1.5px solid rgba(26,42,74,0.12); border-radius: 8px; padding: 12px 14px; font-family: sans-serif; color: var(--text); font-size: 12.5px; line-height: 1.65; }
+.hcard h3 { font-size: 15px; color: var(--navy); margin-bottom: 2px; }
+.hcard-kind { font-size: 11px; color: var(--muted); font-weight: 400; display: block; }
+.hcard-area { color: var(--gold); font-weight: 700; margin-bottom: 6px; }
+.hcard h4 { font-size: 11.5px; color: var(--navy); margin: 9px 0 2px; padding-top: 7px; border-top: 1px solid rgba(26,42,74,0.08); }
+.hcard h4.t { color: var(--transit-color); }
+.hcard-p { margin-bottom: 5px; }
+.hcard-p small { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.55; }
 .modal-nav { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; font-family: sans-serif; font-size: 13px; font-weight: 700; color: var(--navy); }
 .chart-wrap { display: flex; justify-content: center; padding: 0.5rem 0; }
 .chart-actions { display: flex; justify-content: center; gap: 8px; margin-bottom: 0.8rem; }
@@ -85,7 +100,7 @@
 .pcard.transit-card { border-color: rgba(10,138,58,0.35); }
 .pcard.transit-card .pcard-name { color: var(--transit-color); }
 
-.house-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.house-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; align-items: start; }
 .hitem { background: #fff; border: 1.5px solid rgba(26,42,74,0.1); border-radius: 6px; padding: 8px 10px; display: flex; align-items: center; gap: 7px; font-family: sans-serif; }
 .hnum { font-size: 10px; color: var(--gold); min-width: 24px; font-weight: 700; }
 .hsign { font-size: 14px; color: var(--navy); }
@@ -327,7 +342,10 @@
       </div>
       <div class="chart-layout">
         <canvas id="natalChart"></canvas>
-        <table class="wheel-table"><thead><tr><th>天体</th><th>ネイタル</th><th class="t">トランジット</th></tr></thead><tbody id="wheelTable"></tbody></table>
+        <div class="wheel-side"><table class="wheel-table"><thead><tr><th>天体</th><th>ネイタル</th><th class="t">トランジット</th></tr></thead><tbody id="wheelTable"></tbody></table>
+          <div class="house-pick" id="housePick"></div>
+          <div id="houseDetail"></div>
+        </div>
       </div>
       <div class="chart-actions">
         <button class="action-btn" id="expandBtn">⊹ 拡大して見る</button>
@@ -340,7 +358,7 @@
       <div class="planet-grid" id="planetGrid"></div>
     </div>
     <div id="pane-houses" class="tab-pane">
-      <div class="row-between"><p class="sec-title">ハウスカスプ（プラシダス）</p><button class="action-btn" id="dlHousesBtn">↓ CSV保存</button></div>
+      <div class="row-between"><p class="sec-title">ハウスの詳細（<span id="houseSystem">プラシダス</span>）</p><button class="action-btn" id="dlHousesBtn">↓ CSV保存</button></div>
       <div class="house-grid" id="houseGrid"></div>
     </div>
     <div id="pane-aspects" class="tab-pane">
@@ -1005,6 +1023,12 @@ function drawChart(canvas,pos,houses,todayPos,size){
   ctx.fillStyle='#fff';ctx.fillRect(0,0,B,B);
   disc(OUT,CYAN);disc(ZO,CREAM);disc(ZI,PALE);disc(AR,CREAM);
 
+  // 選択中のハウス
+  if(selHouse){
+    const h=houses[selHouse-1],span=(houses[selHouse%12]-h+360)%360,a0=(180-(h-houses[0]))*Math.PI/180;
+    ctx.fillStyle='rgba(255,205,70,0.32)';ctx.beginPath();ctx.moveTo(C,C);ctx.arc(C,C,ZI,a0,a0-span*Math.PI/180,true);ctx.closePath();ctx.fill();
+  }
+
   // サインの帯と1度ごとの目盛り（10度・5度は長め）
   for(let d=0;d<360;d++){
     const len=d%10===0?9:d%5===0?7:4,col=d%5===0?INK:'rgba(17,24,39,0.5)',w=d%10===0?1.2:0.7;
@@ -1077,14 +1101,15 @@ function drawChart(canvas,pos,houses,todayPos,size){
 
 function wheelSize(){
   const w=document.getElementById('results').clientWidth||680;
-  return Math.max(280,Math.min(760,w>=880?w-316:w,Math.max(560,window.innerHeight-80)));
+  return Math.max(280,Math.min(760,w>=880?w-366:w,Math.max(560,window.innerHeight-80)));
 }
 function renderWheel(tp){
   drawChart(document.getElementById('natalChart'),CD.pos,CD.houses,tp,wheelSize());
   const tjd=getTransitJD();
-  const cell=(deg,r)=>{const s=degToSDD(deg);return`${elSpan(s.si,SSYM[s.si]+'\uFE0E '+SIGNS[s.si].slice(0,-1))} ${s.d}°${String(s.m).padStart(2,'0')}'${r?'<span class="r">R</span>':''}`;};
-  document.getElementById('wheelTable').innerHTML=PLANETS.map(p=>`<tr><td>${PSYM[p]}&#xFE0E; ${PNAMES[p]}</td><td>${cell(CD.pos[p],ltDirectionAt(p,CD.jd)==='R')}</td><td>${tp?cell(tp[p],ltDirectionAt(p,tjd)==='R'):'—'}</td></tr>`).join('')
+  const cell=(deg,r,h)=>{const s=degToSDD(deg);return`${elSpan(s.si,SSYM[s.si]+'\uFE0E '+SIGNS[s.si].slice(0,-1))} ${s.d}°${String(s.m).padStart(2,'0')}'${r?'<span class="r">R</span>':''}${h?`<span class="h">${planetHouse(deg,CD.houses)}H</span>`:''}`;};
+  document.getElementById('wheelTable').innerHTML=PLANETS.map(p=>`<tr><td>${PSYM[p]}&#xFE0E; ${PNAMES[p]}</td><td>${cell(CD.pos[p],ltDirectionAt(p,CD.jd)==='R',true)}</td><td>${tp?cell(tp[p],ltDirectionAt(p,tjd)==='R',true):'—'}</td></tr>`).join('')
     +`<tr><td>AC</td><td>${cell(CD.houses[0])}</td><td></td></tr><tr><td>MC</td><td>${cell(CD.houses[9])}</td><td></td></tr>`;
+  renderHouseDetail(tp);
   if(document.getElementById('modalOverlay').classList.contains('open'))renderBigWheel(tp);
 }
 function renderBigWheel(tp){
@@ -1121,7 +1146,7 @@ function getTodayPos(){
 function renderAll(){
   const tp=getTodayPos();
   renderWheel(tp);
-  renderPlanets(tp);renderHouses();renderAspects();renderTransits(tp);renderNumerology();
+  renderPlanets(tp);renderHouses(tp);renderAspects();renderTransits(tp);renderNumerology();
   const sb=document.getElementById('solarBadge');
   if(sb)sb.style.display=(CD&&CD.solarHouse)?'inline-block':'none';
 }
@@ -1143,7 +1168,87 @@ function renderPlanets(tp){
   document.getElementById('planetGrid').innerHTML=html;
 }
 
-function renderHouses(){document.getElementById('houseGrid').innerHTML=CD.houses.map((h,i)=>{const s=degToSDD(h);return`<div class="hitem"><span class="hnum">H${i+1}</span><span class="hsign ${ELEMENT_CLS[s.si%4]}">${SSYM[s.si]}&#xFE0E;</span><span class="hdeg">${elSpan(s.si,SIGNS[s.si].slice(0,-1))} ${s.d}°${String(s.m).padStart(2,'0')}'</span></div>`;}).join('');}
+// ===== ハウス詳細 =====
+const HOUSE_INFO=[
+  ['自分自身','性格・外見・第一印象・物事の始め方'],
+  ['お金と所有','収入・持ち物・才能・自分の価値観'],
+  ['学びと伝達','会話・文章・学習・きょうだい・近所や短い移動'],
+  ['家庭と土台','家・家族・ルーツ・住まい・心の居場所'],
+  ['創造と喜び','恋愛・趣味・創作・子ども・自己表現'],
+  ['仕事と健康','日々の仕事・働き方・体調管理・習慣'],
+  ['パートナー','結婚・共同経営・契約・一対一の関係'],
+  ['共有と変容','共有財産・相続・深い絆・再生'],
+  ['探求と拡大','海外・専門的な学び・思想・出版・遠い旅'],
+  ['社会と天職','仕事上の立場・評価・目標・社会での役割'],
+  ['仲間と未来','友人・コミュニティ・ネットワーク・理想'],
+  ['内面と癒し','無意識・休息・ひとりの時間・見えない世界'],
+];
+const HOUSE_KIND=['アンギュラー（力が表に出やすい）','サクシデント（育てて安定させる）','カデント（学び、整える）'];
+const SIGN_RULER=['Mars','Venus','Mercury','Moon','Sun','Mercury','Venus','Pluto','Jupiter','Saturn','Uranus','Neptune'];
+const HOUSE_NATAL={Sun:'人生の目的や自分らしさ',Moon:'感情と安心感',Mercury:'考え方と伝え方',Venus:'愛情・楽しみ・美意識',Mars:'行動力と情熱',Jupiter:'幸運と成長の力',Saturn:'課題と、時間をかけて得る実り',Uranus:'独自性と変化への意欲',Neptune:'想像力と理想',Pluto:'深い集中力と変容の力'};
+const HOUSE_TRANSIT={Sun:'意識が向き、光が当たる時期',Moon:'気持ちが動きやすい数日',Mercury:'情報や連絡、考えごとが増える時期',Venus:'楽しみや人とのご縁が入りやすい時期',Mars:'行動力が高まる時期。急ぎすぎや衝突には注意',Jupiter:'可能性が広がり、育ちやすい時期',Saturn:'責任と向き合い、土台を固める時期',Uranus:'これまでの形が変わり、新しい風が入る時期',Neptune:'理想や直感が強まる時期。あいまいさには注意',Pluto:'根本から作り変わっていく時期'};
+const HOUSE_STEP={Sun:1,Moon:0.1,Mercury:0.5,Venus:0.5,Mars:1,Jupiter:4,Saturn:8,Uranus:15,Neptune:15,Pluto:15};
+let selHouse=null;
+
+// 天体pが今のネイタルハウスに入った日・出る日。dir=-1で入った側、+1で出る側（60年以内になければnull）
+function houseStayEdge(p,jd,dir){
+  const h=planetHouse(calcPlanet(p,jd),CD.houses),st=HOUSE_STEP[p]*dir;
+  let a=jd;
+  for(let k=0;k<21915/HOUSE_STEP[p];k++){
+    let b=a+st;
+    if(planetHouse(calcPlanet(p,b),CD.houses)!==h){
+      for(let i=0;i<24;i++){const m=(a+b)/2;if(planetHouse(calcPlanet(p,m),CD.houses)===h)a=m;else b=m;}
+      return b;
+    }
+    a=b;
+  }
+  return null;
+}
+const _stayCache={};
+// 同じ滞在期間の中なら再計算しない（日時の連続変更を軽くするため）
+function houseStay(p,jd){
+  const key=CD.houses.join(),c=_stayCache[p];
+  if(c&&c.key===key&&jd>=c.lo&&jd<=c.hi)return c;
+  const from=houseStayEdge(p,jd,-1),to=houseStayEdge(p,jd,1);
+  return _stayCache[p]={key,from,to,lo:from===null?jd:from,hi:to===null?jd:to};
+}
+function fmtStay(p,jd,none){
+  if(jd===null)return none;
+  const t=fmtDate(jd+9/24).replace(/-/g,'/');
+  return p==='Moon'?t+' '+jdToLocalHM(jd,9):t;
+}
+function posText(deg){const s=degToSDD(deg);return`${elSpan(s.si,SIGNS[s.si])} ${s.d}°${String(s.m).padStart(2,'0')}'`;}
+function houseFacts(n,tp){
+  const{pos,houses}=CD,cusp=houses[n-1],next=houses[n%12],si=degToSDD(cusp).si,span=(next-cusp+360)%360;
+  // カスプにも次のカスプにもかからず、丸ごと収まるサイン（インターセプト）
+  const inter=SIGNS.map((_,k)=>k).filter(k=>{const o=(k*30-cusp+360)%360;return o>0&&o+30<span;});
+  return{cusp,next,si,span,inter,ruler:SIGN_RULER[si],
+    natal:PLANETS.filter(p=>planetHouse(pos[p],houses)===n),
+    transit:tp?PLANETS.filter(p=>planetHouse(tp[p],houses)===n):[]};
+}
+function houseCard(n,tp){
+  const f=houseFacts(n,tp),[name,area]=HOUSE_INFO[n-1],{pos,houses}=CD,rh=planetHouse(pos[f.ruler],houses),tjd=getTransitJD();
+  const sym=p=>`${PSYM[p]}&#xFE0E; ${PNAMES[p]}`;
+  return`<div class="hcard"><h3>第${n}ハウス　${name}<span class="hcard-kind">${HOUSE_KIND[(n-1)%3]}</span></h3>
+    <div class="hcard-area">${area}</div>
+    <div>始まり：${posText(f.cusp)}</div><div>終わり：${posText(f.next)}（広さ ${f.span.toFixed(1)}°）</div>
+    ${f.inter.length?`<div>内側に丸ごと入る星座：${f.inter.map(k=>elSpan(k,SIGNS[k])).join('・')}</div>`:''}
+    <h4>支配星</h4><div class="hcard-p">${sym(f.ruler)}　${posText(pos[f.ruler])}・第${rh}ハウス
+      <small>${rh===n?`支配星が同じハウスにあり、「${name}」のテーマがまっすぐ強く出やすい配置です。`:`「${name}」のテーマは、第${rh}ハウス「${HOUSE_INFO[rh-1][0]}」を通して動きやすい配置です。`}</small></div>
+    <h4>ネイタル天体</h4>${f.natal.length?f.natal.map(p=>`<div class="hcard-p">${sym(p)}　${posText(pos[p])}<small>${HOUSE_NATAL[p]}が、「${name}」の分野に表れやすい。</small></div>`).join(''):'<div class="hcard-p">なし<small>天体がなくても意味がないわけではなく、支配星の位置から読みます。</small></div>'}
+    <h4 class="t">トランジット天体</h4>${!tp?'日時を設定してください':f.transit.length?f.transit.map(p=>{const st=houseStay(p,tjd);return`<div class="hcard-p">${sym(p)}　${posText(tp[p])}${ltDirectionAt(p,tjd)==='R'?' <span class="eph-r">R</span>':''}<small>滞在：${fmtStay(p,st.from,'60年以上前')} 〜 ${fmtStay(p,st.to,'60年以上先')}<br>「${name}」の分野に、${HOUSE_TRANSIT[p]}。</small></div>`;}).join(''):'<div class="hcard-p">なし</div>'}
+  </div>`;
+}
+function renderHouses(tp){
+  document.getElementById('houseSystem').textContent=CD.solarHouse?'ソーラーハウス・時刻不明のため目安':'プラシダス';
+  if(!document.getElementById('pane-houses').classList.contains('active'))return;
+  document.getElementById('houseGrid').innerHTML=HOUSE_INFO.map((_,i)=>houseCard(i+1,tp)).join('');
+}
+function renderHouseDetail(tp){
+  document.getElementById('housePick').innerHTML=HOUSE_INFO.map((x,i)=>`<button type="button" data-house="${i+1}" class="${selHouse===i+1?'active':''}" aria-pressed="${selHouse===i+1}" aria-label="第${i+1}ハウス ${x[0]}">${i+1}</button>`).join('');
+  document.getElementById('houseDetail').innerHTML=selHouse?houseCard(selHouse,tp):'<p class="house-hint">番号か、図の中のハウスを押すと詳細が出ます。</p>';
+}
+function selectHouse(n){selHouse=selHouse===n?null:n;if(CD)renderWheel(getTodayPos());}
 
 function renderAspects(){const{pos}=CD;let rows='';for(let i=0;i<PLANETS.length;i++)for(let j=i+1;j<PLANETS.length;j++){const asp=getAspect(pos[PLANETS[i]],pos[PLANETS[j]]);if(asp)rows+=`<tr><td>${PSYM[PLANETS[i]]} ${PNAMES[PLANETS[i]]}</td><td>${PSYM[PLANETS[j]]} ${PNAMES[PLANETS[j]]}</td><td><span class="abadge a-${asp.cls}">${asp.sym} ${asp.name}</span></td><td>${asp.ang}°</td><td style="color:var(--muted)">${asp.orb}°</td></tr>`;}document.getElementById('aspectBody').innerHTML=rows||'<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:1rem">なし</td></tr>';}
 
@@ -1204,7 +1309,7 @@ function renderTransits(tp){
 function downloadCSV(fn,rows){const csv=rows.map(r=>r.map(c=>`"${c}"`).join(',')).join('\n');const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,\uFEFF'+encodeURIComponent(csv);a.download=fn;a.click();}
 
 // タブ
-document.querySelectorAll('.tab-btn').forEach(btn=>{btn.addEventListener('click',()=>{document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));btn.classList.add('active');document.getElementById('pane-'+btn.dataset.tab).classList.add('active');if(btn.dataset.tab==='chart'&&CD)setTimeout(()=>renderWheel(getTodayPos()),50);});});
+document.querySelectorAll('.tab-btn').forEach(btn=>{btn.addEventListener('click',()=>{document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));btn.classList.add('active');document.getElementById('pane-'+btn.dataset.tab).classList.add('active');if(btn.dataset.tab==='chart'&&CD)setTimeout(()=>renderWheel(getTodayPos()),50);if(btn.dataset.tab==='houses'&&CD)renderHouses(getTodayPos());});});
 
 // 時間不明チェックボックス
 document.getElementById('solarHouseCheck').addEventListener('change',function(){
@@ -1218,6 +1323,15 @@ document.getElementById('genBtn').addEventListener('click',calculate);
 
 // トランジット日更新
 function updateTransit(){if(CD)renderAll();}
+// ハウス選択：番号ボタン、または図の中（サイン帯より内側）
+document.getElementById('housePick').addEventListener('click',e=>{const b=e.target.closest('[data-house]');if(b){const n=b.dataset.house;selectHouse(Number(n));document.querySelector(`#housePick [data-house="${n}"]`).focus();}});
+document.getElementById('natalChart').addEventListener('click',e=>{
+  if(!CD)return;
+  const b=e.currentTarget.getBoundingClientRect(),x=(e.clientX-b.left)/b.width-0.5,y=(e.clientY-b.top)/b.height-0.5;
+  if(Math.hypot(x,y)*800>246)return;
+  const deg=((CD.houses[0]+180-Math.atan2(y,x)*180/Math.PI)%360+360)%360;
+  selectHouse(planetHouse(deg,CD.houses));
+});
 ['lineMode','lineOrb'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{const m=document.getElementById('lineMode').value;document.getElementById('lineOrbLabel').style.display=m==='tn'||m==='both'?'':'none';if(CD)renderWheel(getTodayPos());}));
 window.addEventListener('resize',()=>{if(CD)renderWheel(getTodayPos());});
 
@@ -1233,7 +1347,7 @@ document.getElementById('dlChartBtn').addEventListener('click',()=>dlChart('nata
 document.getElementById('dlBigChartBtn').addEventListener('click',()=>dlChart('bigChart'));
 
 document.getElementById('dlPlanetsBtn').addEventListener('click',()=>{if(!CD)return;const tp=getTodayPos();const{pos,houses}=CD;const rows=[['種別','天体','サイン','度','分','ハウス']];PLANETS.forEach(p=>{const s=degToSDD(pos[p]);rows.push(['ネイタル',PNAMES[p],SIGNS[s.si],s.d,s.m,planetHouse(pos[p],houses)]);});if(tp)PLANETS.forEach(p=>{const s=degToSDD(tp[p]);rows.push(['トランジット',PNAMES[p],SIGNS[s.si],s.d,s.m,planetHouse(tp[p],houses)]);});downloadCSV(`planets-${CD.birthDate}.csv`,rows);});
-document.getElementById('dlHousesBtn').addEventListener('click',()=>{if(!CD)return;const rows=[['ハウス','サイン','度','分']];CD.houses.forEach((h,i)=>{const s=degToSDD(h);rows.push([`H${i+1}`,SIGNS[s.si],s.d,s.m]);});downloadCSV(`houses-${CD.birthDate}.csv`,rows);});
+document.getElementById('dlHousesBtn').addEventListener('click',()=>{if(!CD)return;const tp=getTodayPos(),rows=[['ハウス','サイン','度','分','テーマ','分野','支配星','支配星のハウス','ネイタル天体','トランジット天体']];CD.houses.forEach((h,i)=>{const s=degToSDD(h),f=houseFacts(i+1,tp),nm=a=>a.map(p=>PNAMES[p]).join('・');rows.push([`H${i+1}`,SIGNS[s.si],s.d,s.m,...HOUSE_INFO[i],PNAMES[f.ruler],planetHouse(CD.pos[f.ruler],CD.houses),nm(f.natal),nm(f.transit)]);});downloadCSV(`houses-${CD.birthDate}.csv`,rows);});
 document.getElementById('dlAspectsBtn').addEventListener('click',()=>{if(!CD)return;const rows=[['天体1','天体2','アスペクト','角度','オーブ']];for(let i=0;i<PLANETS.length;i++)for(let j=i+1;j<PLANETS.length;j++){const asp=getAspect(CD.pos[PLANETS[i]],CD.pos[PLANETS[j]]);if(asp)rows.push([PNAMES[PLANETS[i]],PNAMES[PLANETS[j]],asp.name,asp.ang+'°',asp.orb+'°']);}downloadCSV(`aspects-${CD.birthDate}.csv`,rows);});
 document.getElementById('dlTransitsBtn').addEventListener('click',()=>{if(!CD)return;const tp=getTodayPos();if(!tp)return;const rows=[['T天体','アスペクト','N天体','オーブ']];PLANETS.forEach(tpl=>PLANETS.forEach(npl=>{const asp=getAspect(tp[tpl],CD.pos[npl]);if(asp)rows.push([PNAMES[tpl],asp.name,PNAMES[npl],asp.orb+'°']);}));downloadCSV(`transits-${CD.birthDate}.csv`,rows);});
 
