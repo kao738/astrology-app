@@ -229,6 +229,19 @@
 .ci-label { font-size: 11px; font-family: sans-serif; font-weight: 600; color: var(--navy); }
 .ci-interp { font-size: 10px; font-family: sans-serif; color: var(--muted); margin-top: 2px; line-height: 1.4; }
 .ci-orb { font-size: 9px; color: var(--gold); font-family: sans-serif; font-weight: 700; margin-top: 2px; }
+/* === マンデン図 === */
+.mode-switch { display: flex; justify-content: center; gap: 6px; margin-bottom: 1rem; }
+.mode-switch button { background: #fff; border: 1.5px solid rgba(26,42,74,0.28); border-radius: 6px; color: var(--navy); cursor: pointer; font-family: sans-serif; font-size: 13px; font-weight: 700; padding: 10px 14px; word-break: keep-all; }
+.mode-switch button.active { background: var(--navy); border-color: var(--navy); color: #fff; }
+@media (max-width: 700px) { #mundaneView .transit-ctrl.sticky { position: static; } }
+.m-inline { display: flex; gap: 4px; align-items: center; }
+.m-num { width: 84px; }
+.m-msg { font-family: sans-serif; font-size: 12px; color: var(--muted); }
+.m-msg.err { color: #c0392b; }
+.m-lbl { font-family: sans-serif; font-size: 12px; color: var(--navy); }
+.m-title { font-family: sans-serif; font-size: 16px; color: var(--navy); text-align: center; margin: 14px 0 6px; line-height: 1.5; }
+.m-h { font-family: sans-serif; font-size: 14px; color: var(--navy); margin: 18px 0 8px; }
+.m-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 0 14px; align-items: start; }
 </style>
 
 <div class="app">
@@ -237,6 +250,66 @@
     <p>Natal Chart &amp; Transit Analysis</p>
     <a href="./sabian.html" style="display:inline-block;margin-top:8px;font-family:sans-serif;font-size:11px;color:var(--navy);border:1.5px solid rgba(184,134,11,0.5);border-radius:14px;padding:4px 12px;text-decoration:none;">☽ 今日のサビアンシンボル →</a>
   </div>
+  <div class="mode-switch">
+    <button type="button" data-mode="natal" class="active" aria-pressed="true">個人チャート</button>
+    <button type="button" data-mode="mundane" aria-pressed="false">マンデン図</button>
+  </div>
+
+  <!-- ===== マンデン図（ネイタルなしの一重円）：処理は mundane.js ===== -->
+  <div id="mundaneView" hidden>
+    <div class="transit-ctrl">
+      <span class="transit-ctrl-label">📍 基準の場所</span>
+      <select class="transit-date-input" id="mPlace" aria-label="基準の場所"></select>
+      <form id="mSearchForm" class="m-inline"><input class="transit-date-input" type="text" id="mSearch" placeholder="ほかの地名（例：ミュンヘン）" aria-label="地名で探す"><button class="nav-btn">探す</button></form>
+      <form id="mCoordForm" class="m-inline"><input class="transit-date-input m-num" type="text" inputmode="text" id="mLat" placeholder="緯度" aria-label="緯度（南緯はマイナス）"><input class="transit-date-input m-num" type="text" inputmode="text" id="mLon" placeholder="経度" aria-label="経度（西経はマイナス）"><button class="nav-btn">この座標にする</button></form>
+      <div id="mPlaceMsg" class="m-msg" role="status"></div>
+    </div>
+    <div class="transit-ctrl sticky">
+      <select class="transit-date-input" id="mBasis" aria-label="日時の基準"><option value="jst">日本時間で入力</option><option value="local">現地時間で入力</option></select>
+      <div class="tf-group">
+        <div class="tf"><button type="button" data-mshift="Y" data-n="-1" aria-label="年を1つ戻す">−</button><input type="text" inputmode="numeric" id="mfY" class="tf-year" aria-label="マンデン図の年"><span class="tf-unit">年</span><button type="button" data-mshift="Y" data-n="1" aria-label="年を1つ進める">＋</button></div>
+        <div class="tf"><button type="button" data-mshift="M" data-n="-1" aria-label="月を1つ戻す">−</button><input type="text" inputmode="numeric" id="mfM" class="" aria-label="マンデン図の月"><span class="tf-unit">月</span><button type="button" data-mshift="M" data-n="1" aria-label="月を1つ進める">＋</button></div>
+        <div class="tf"><button type="button" data-mshift="D" data-n="-1" aria-label="日を1つ戻す">−</button><input type="text" inputmode="numeric" id="mfD" class="" aria-label="マンデン図の日"><span class="tf-unit">日</span><button type="button" data-mshift="D" data-n="1" aria-label="日を1つ進める">＋</button></div>
+        <div class="tf"><button type="button" data-mshift="H" data-n="-1" aria-label="時を1つ戻す">−</button><input type="text" inputmode="numeric" id="mfH" class="" aria-label="マンデン図の時"><span class="tf-unit">時</span><button type="button" data-mshift="H" data-n="1" aria-label="時を1つ進める">＋</button></div>
+        <div class="tf"><button type="button" data-mshift="Min" data-n="-1" aria-label="分を1つ戻す">−</button><input type="text" inputmode="numeric" id="mfMin" class="" aria-label="マンデン図の分"><span class="tf-unit">分</span><button type="button" data-mshift="Min" data-n="1" aria-label="分を1つ進める">＋</button></div>
+      </div>
+      <button class="today-btn" id="mNow">いま</button>
+      <span id="mOtherTime" class="m-msg"></span>
+    </div>
+    <div class="transit-ctrl">
+      <span class="transit-ctrl-label">節目の図へ移動</span>
+      <div class="date-nav-group"><button class="nav-btn" data-season="0">春分</button><button class="nav-btn" data-season="1">夏至</button><button class="nav-btn" data-season="2">秋分</button><button class="nav-btn" data-season="3">冬至</button><span class="m-msg">（表示中の年）</span></div>
+      <div class="date-nav-group"><button class="nav-btn" data-lun="new" data-dir="-1">◀ 前</button><b class="m-lbl">🌑 新月</b><button class="nav-btn" data-lun="new" data-dir="1">次 ▶</button></div>
+      <div class="date-nav-group"><button class="nav-btn" data-lun="full" data-dir="-1">◀ 前</button><b class="m-lbl">🌕 満月</b><button class="nav-btn" data-lun="full" data-dir="1">次 ▶</button></div>
+      <div class="date-nav-group"><button class="nav-btn" data-lun="ecl" data-dir="-1">◀ 前</button><b class="m-lbl">日食・月食</b><button class="nav-btn" data-lun="ecl" data-dir="1">次 ▶</button></div>
+    </div>
+    <h2 class="m-title" id="mTitle"></h2>
+    <div class="chart-opts">
+      <label>アスペクトのオーブ<select class="transit-date-input" id="mOrb"><option value="1">1°以内</option><option value="3">3°以内</option><option value="5" selected>5°以内</option><option value="8">8°以内</option></select></label>
+      <span class="line-key"><i style="background:#d02828"></i>スクエア・オポジション</span>
+      <span class="line-key"><i style="background:#1f62c0"></i>トライン・セクスタイル</span>
+      <span class="line-key"><i style="background:#b8860b"></i>コンジャンクション</span>
+      <span class="line-key"><i style="background:#3f9a62"></i>その他</span>
+    </div>
+    <div class="chart-layout">
+      <canvas id="mChart"></canvas>
+      <div class="wheel-side">
+        <table class="wheel-table"><thead><tr><th>天体</th><th>位置</th><th>ハウス</th></tr></thead><tbody id="mTable"></tbody></table>
+        <div class="house-pick" id="mHousePick"></div>
+        <div id="mHouseDetail"></div>
+      </div>
+    </div>
+    <div class="chart-actions"><button class="action-btn" id="mSave">↓ 図を保存</button><button class="action-btn" id="mCopy">考察用テキストをコピー</button></div>
+    <div id="mCopyMsg" class="m-msg" role="status" style="text-align:center"></div>
+    <div class="m-cols">
+      <section><h3 class="m-h">読みどころ</h3><div id="mPoints" class="hcard"></div></section>
+      <section><h3 class="m-h">天体同士のアスペクト</h3><table class="asp-table"><thead><tr><th>天体1</th><th>天体2</th><th>アスペクト</th><th>オーブ</th></tr></thead><tbody id="mAspects"></tbody></table></section>
+    </div>
+    <h3 class="m-h">ハウスごとの配置（プラシダス）</h3>
+    <div class="house-grid" id="mHouses"></div>
+  </div>
+
+  <div id="natalView">
   <div class="divider"><div class="divider-line"></div><div class="divider-gem"></div><div class="divider-line"></div></div>
 
   <!-- ===== 家族のネイタル ===== -->
@@ -579,6 +652,7 @@
       </div>
     </div>
   </div>
+  </div><!-- /natalView -->
 </div>
 
 <div class="modal-overlay" id="eventModalOverlay">
@@ -1004,13 +1078,15 @@ function wheelAspectColor(asp){return asp.ang===0?'#b8860b':(asp.ang===90||asp.a
 
 // 二重円。外→内：トランジット天体／サイン（度数目盛り）／ネイタル天体／アスペクト線／ハウス番号
 // size は表示サイズ(px)。内部は800×800の座標で描く
-function drawChart(canvas,pos,houses,todayPos,size){
+// single を渡すと外側の天体帯がない一重円になる（マンデン図用）：{jd, sel:選択ハウス, orb:アスペクト線のオーブ, left:[見出し,行], right:[見出し,行]}
+function drawChart(canvas,pos,houses,todayPos,size,single){
+  const sel=single?single.sel:selHouse;
   const ratio=Math.max(2,window.devicePixelRatio||1),B=800,C=B/2;
   canvas.width=canvas.height=Math.round(size*ratio);
   canvas.style.width=canvas.style.height=size+'px';
   const ctx=canvas.getContext('2d');
   ctx.setTransform(canvas.width/B,0,0,canvas.width/B,0,0);
-  const OUT=362,ZO=290,ZI=246,AR=168,HC=34;
+  const[OUT,ZO,ZI,AR]=single?[352,352,304,226]:[362,290,246,168],HC=34;
   const INK='#111827',CYAN='#d2fbfb',CREAM='#fffdf0',PALE='#ecfbfd';
   const pt=(deg,r)=>{const a=(180-(deg-houses[0]))*Math.PI/180;return[C+r*Math.cos(a),C+r*Math.sin(a)];};
   const line=(d1,r1,d2,r2,col,w)=>{ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(...pt(d1,r1));ctx.lineTo(...pt(d2,r2));ctx.stroke();};
@@ -1024,8 +1100,8 @@ function drawChart(canvas,pos,houses,todayPos,size){
   disc(OUT,CYAN);disc(ZO,CREAM);disc(ZI,PALE);disc(AR,CREAM);
 
   // 選択中のハウス
-  if(selHouse){
-    const h=houses[selHouse-1],span=(houses[selHouse%12]-h+360)%360,a0=(180-(h-houses[0]))*Math.PI/180;
+  if(sel){
+    const h=houses[sel-1],span=(houses[sel%12]-h+360)%360,a0=(180-(h-houses[0]))*Math.PI/180;
     ctx.fillStyle='rgba(255,205,70,0.32)';ctx.beginPath();ctx.moveTo(C,C);ctx.arc(C,C,ZI,a0,a0-span*Math.PI/180,true);ctx.closePath();ctx.fill();
   }
 
@@ -1047,7 +1123,7 @@ function drawChart(canvas,pos,houses,todayPos,size){
     const h=houses[i],ax=AX[i];
     line(h,HC,h,ZI,INK,ax?3:1);
     if(ax){
-      line(h,ZO,h,ZO+14,INK,3);line(h,OUT-8,h,OUT,INK,3);
+      if(!single){line(h,ZO,h,ZO+14,INK,3);line(h,OUT-8,h,OUT,INK,3);}
       const[x,y]=pt(h,OUT+20),s=degToSDD(h);
       text(ax,x,y-8,'bold 16px sans-serif',INK);text(`${s.d}°${String(s.m).padStart(2,'0')}'`,x,y+8,'11px sans-serif',INK);
     }
@@ -1055,7 +1131,7 @@ function drawChart(canvas,pos,houses,todayPos,size){
   disc(HC,CREAM);ring(HC,INK,1);
 
   // アスペクト線。ネイタル同士は通常オーブ、トランジットは選択したオーブ以内（狭いほど太く濃い）
-  const mode=document.getElementById('lineMode').value,maxOrb=parseFloat(document.getElementById('lineOrb').value);
+  const mode=single?'nn':document.getElementById('lineMode').value,maxOrb=parseFloat(document.getElementById('lineOrb').value);
   const aspLine=(a,b,limit)=>{
     const asp=getAspect(a,b);if(!asp)return;
     const o=parseFloat(asp.orb);if(o>limit)return;
@@ -1064,7 +1140,7 @@ function drawChart(canvas,pos,houses,todayPos,size){
     line(a,AR,b,AR,wheelAspectColor(asp),1+1.2*k);
     ctx.setLineDash([]);ctx.globalAlpha=1;
   };
-  if(mode==='nn'||mode==='both')for(let i=0;i<PLANETS.length;i++)for(let j=i+1;j<PLANETS.length;j++)aspLine(pos[PLANETS[i]],pos[PLANETS[j]],8);
+  if(mode==='nn'||mode==='both')for(let i=0;i<PLANETS.length;i++)for(let j=i+1;j<PLANETS.length;j++)aspLine(pos[PLANETS[i]],pos[PLANETS[j]],single?single.orb:8);
   if(todayPos&&(mode==='tn'||mode==='both'))PLANETS.forEach(t=>PLANETS.forEach(n=>aspLine(todayPos[t],pos[n],maxOrb)));
   ring(AR,INK,1);
   for(let i=0;i<12;i++){
@@ -1090,11 +1166,12 @@ function drawChart(canvas,pos,houses,todayPos,size){
       [halo,null].forEach(hl=>{text(dt,x0+dw/2,y,df,col,hl);text(mt,x0+dw+1+mw/2,y-4,mf,col,hl);});
     });
   };
-  planets(pos,10,ZI,-1,222,190,INK,PALE,CD.jd,true);
+  planets(pos,single?8:10,ZI,-1,ZI-24,ZI-56,INK,PALE,single?single.jd:CD.jd,true);
   if(todayPos)planets(todayPos,7,ZO,1,315,344,TRANSIT_COL,CYAN,getTransitJD(),mode==='tn'||mode==='both');
 
   // 四隅の見出し（保存した画像だけでも日時がわかるように）
   const corner=(x,align,l1,l2,col)=>{ctx.textAlign=align;ctx.textBaseline='top';ctx.fillStyle=col;ctx.font='bold 13px sans-serif';ctx.fillText(l1,x,8);ctx.font='13px sans-serif';l2.forEach((t,i)=>ctx.fillText(t,x,26+i*17));};
+  if(single){corner(8,'left',single.left[0],single.left[1],INK);corner(B-8,'right',single.right[0],single.right[1],INK);return;}
   if(CD)corner(8,'left','内側 ネイタル',[CD.birthDate.replace(/-/g,'/'),CD.solarHouse?'時刻不明':CD.birthTime],INK);
   if(todayPos)corner(B-8,'right','外側 トランジット',[document.getElementById('transitDate').value.replace(/-/g,'/'),document.getElementById('transitTime').value],TRANSIT_COL);
 }
@@ -2000,9 +2077,8 @@ TF.forEach((el,i)=>{
   });
 });
 // −／＋ボタン：押し続けると連続で動く
-document.querySelectorAll('[data-shift]').forEach(btn=>{
+function bindHold(btn,step){
   let timer=null,held=false;
-  const step=()=>shiftTransit(btn.dataset.shift,Number(btn.dataset.n));
   const stop=()=>{clearTimeout(timer);timer=null;};
   btn.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
@@ -2012,7 +2088,8 @@ document.querySelectorAll('[data-shift]').forEach(btn=>{
   });
   ['pointerup','pointerleave','pointercancel'].forEach(ev=>btn.addEventListener(ev,stop));
   btn.addEventListener('click',()=>{if(!held)step();held=false;});
-});
+}
+document.querySelectorAll('[data-shift]').forEach(btn=>bindHold(btn,()=>shiftTransit(btn.dataset.shift,Number(btn.dataset.n))));
 setTransitNow();
 
 // === 月間タイムライン ===
@@ -2145,5 +2222,6 @@ document.getElementById('compareBtn').addEventListener('click',renderComparison)
 <script src="./economic-events-data.js"></script>
 <script src="./market-data.js"></script>
 <script src="./calendar-ui.js"></script>
+<script src="./mundane.js"></script>
 </body>
 </html>
