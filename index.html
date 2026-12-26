@@ -242,6 +242,37 @@
 .m-title { font-family: sans-serif; font-size: 16px; color: var(--navy); text-align: center; margin: 14px 0 6px; line-height: 1.5; }
 .m-h { font-family: sans-serif; font-size: 14px; color: var(--navy); margin: 18px 0 8px; }
 .m-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 0 14px; align-items: start; }
+/* === 人生年表 === */
+#pane-life [hidden] { display: none; }
+.life-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; font-family: sans-serif; font-size: 12px; color: var(--navy); }
+.life-checks input { accent-color: var(--navy); }
+.life-comment { background: #fff; border: 1.5px solid rgba(26,42,74,0.12); border-radius: 8px; padding: 12px; margin: 8px 0; }
+.life-lbl { display: block; font-family: sans-serif; font-size: 12px; font-weight: 700; color: var(--navy); margin-bottom: 6px; }
+.life-comment textarea { font-size: 16px; line-height: 1.6; resize: vertical; }
+.life-btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.life-btns .nav-btn, #lifeUndo, #lifeBack { font-size: 12px; padding: 7px 10px; }
+.life-btns .nav-btn:disabled { opacity: 0.4; cursor: default; }
+.life-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.life-fields label, .life-wide { display: block; font-family: sans-serif; font-size: 12px; color: var(--navy); margin-bottom: 6px; }
+.life-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; margin-top: 10px; }
+@media (min-width: 1000px) { .life-layout { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); } }
+.life-list { background: #fff; border: 1.5px solid rgba(26,42,74,0.12); border-radius: 8px; max-height: 70vh; overflow-y: auto; margin-top: 6px; }
+@media (min-width: 1000px) { .life-list { max-height: 900px; } }
+.life-row { display: flex; gap: 8px; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid rgba(26,42,74,0.08); padding: 9px 10px; cursor: pointer; font-family: sans-serif; color: var(--text); }
+.life-row:hover { background: rgba(26,42,74,0.04); }
+.life-row.sky { background: #fbf8ee; }
+.life-row.active { background: #fff3c4; box-shadow: inset 4px 0 0 var(--gold); }
+.life-age { width: 42px; flex-shrink: 0; font-size: 13px; font-weight: 700; color: var(--gold); }
+.life-body { min-width: 0; flex: 1; }
+.life-body > span { display: block; overflow-wrap: anywhere; }
+.life-when { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.life-title { font-size: 14px; font-weight: 700; color: var(--navy); }
+.life-row.sky .life-title { font-size: 12.5px; font-weight: 400; }
+.life-memo { font-size: 12px; white-space: pre-wrap; }
+.life-chips { margin-top: 3px; line-height: 1.9; }
+.life-now { background: var(--navy); color: #fff; font-family: sans-serif; font-size: 12px; font-weight: 700; text-align: center; padding: 4px; }
+#lifeDetail { scroll-margin-top: 150px; }
+@media (max-width: 999px) { #results:has(#pane-life.active) .transit-ctrl.sticky { position: static; } #lifeDetail { scroll-margin-top: 8px; } }
 </style>
 
 <div class="app">
@@ -384,6 +415,7 @@
 
     <div class="tabs">
       <button class="tab-btn active" data-tab="chart">二重チャート</button>
+      <button class="tab-btn" data-tab="life">人生年表</button>
       <button class="tab-btn" data-tab="planets">天体配置</button>
       <button class="tab-btn" data-tab="houses">ハウス</button>
       <button class="tab-btn" data-tab="aspects">アスペクト</button>
@@ -423,6 +455,64 @@
       <div class="chart-actions">
         <button class="action-btn" id="expandBtn">⊹ 拡大して見る</button>
         <button class="action-btn" id="dlChartBtn">↓ チャートを保存</button>
+      </div>
+    </div>
+    <!-- ===== 人生年表：処理は life-timeline.js ===== -->
+    <div id="pane-life" class="tab-pane">
+      <div class="eph-ctrl">
+        <div class="eph-field"><label class="form-label" for="lifePath">学歴</label><select class="transit-date-input" id="lifePath"></select></div>
+        <div class="eph-field"><label class="form-label" for="lifeRange">期間</label><select class="transit-date-input" id="lifeRange"><option value="0">今まで</option><option value="10">10年後まで</option><option value="20">20年後まで</option></select></div>
+        <div class="life-checks">
+          <label><input type="checkbox" id="life-cycles"> 天体の節目（土星回帰など）</label>
+          <label><input type="checkbox" id="life-houses"> 土星〜冥王星のハウス移動</label>
+          <label><input type="checkbox" id="life-points"> 太陽・月・AC・MCへの接触</label>
+        </div>
+      </div>
+      <p class="m-msg" id="lifeWho"></p>
+      <p class="m-msg err" id="lifeSolar" hidden>出生時刻が不明のため、月・AC・MCへのアスペクトは外し、ハウスは太陽を起点にした目安で表示しています。</p>
+      <div class="life-comment">
+        <label class="life-lbl" for="lifeComment">コメントで追加・変更（1行に1つ、時期を先頭に）</label>
+        <textarea id="lifeComment" class="form-input" rows="3" placeholder="小5の8月 引っ越し&#10;昭和60年 夏 台風で床上浸水&#10;小学校卒業は3月25日"></textarea>
+        <div class="life-btns"><button type="button" class="today-btn" id="lifeAddComment">年表に反映</button><button type="button" class="action-btn" id="lifeAdd">＋ 項目を選んで追加</button><button type="button" class="action-btn" id="lifeHidden" hidden>隠した項目を戻す</button></div>
+        <div><span id="lifeMsg" class="m-msg" role="status"></span> <button type="button" class="nav-btn" id="lifeUndo" hidden>元に戻す</button></div>
+      </div>
+      <form id="lifeForm" class="life-comment" hidden>
+        <p class="life-lbl" id="lifeFormTitle"></p>
+        <div class="life-fields">
+          <label>できごと<input class="form-input" type="text" id="lfTitle" maxlength="60"></label>
+          <label>種類<select class="form-input" id="lfCat"></select></label>
+          <label>年（西暦）<input class="form-input" type="text" inputmode="numeric" id="lfY" maxlength="4"></label>
+          <label>月<select class="form-input" id="lfM"></select></label>
+          <label>日（わかれば）<input class="form-input" type="text" inputmode="numeric" id="lfD" maxlength="2"></label>
+          <label>時刻（わかれば）<input class="form-input" type="time" id="lfT"></label>
+        </div>
+        <label class="life-wide">コメント<textarea class="form-input" id="lfMemo" rows="2"></textarea></label>
+        <div class="life-btns"><button class="today-btn">保存</button><button type="button" class="action-btn" id="lfCancel">やめる</button><span id="lfErr" class="m-msg err" role="alert"></span></div>
+      </form>
+      <div class="life-layout">
+        <div>
+          <p class="m-msg" id="lifeCount"></p>
+          <div id="lifeList" class="life-list"></div>
+          <div class="life-btns"><button type="button" class="action-btn" id="lifeCsv">↓ CSV保存</button><button type="button" class="action-btn" id="lifeBackup">バックアップ保存</button><button type="button" class="action-btn" id="lifeRestore">バックアップを読み込む</button><input type="file" id="lifeFile" accept=".json,application/json" hidden></div>
+          <p class="m-msg">年表はこのブラウザの中だけに保存されます。</p>
+        </div>
+        <div id="lifeDetail" class="hcard">
+          <p id="lifeEmpty">年表のできごとを押すと、その時の二重円と天体の動きが出ます。</p>
+          <div id="lifeCard" hidden>
+            <div class="life-btns"><button type="button" class="nav-btn" id="lifePrev">← 前</button><button type="button" class="nav-btn" id="lifeNext">次 →</button><button type="button" class="nav-btn" id="lifeEdit">編集</button><button type="button" class="nav-btn" id="lifeReset">初期値に戻す</button><button type="button" class="nav-btn" id="lifeDel">削除</button></div>
+            <h3 id="lifeTitle"></h3><p id="lifeSub"></p>
+            <div id="lifePasses"></div>
+            <div id="lifeMoved"><span id="lifeMovedText"></span> <button type="button" class="nav-btn" id="lifeBack">できごとの日に戻す</button></div>
+            <div class="chart-opts">
+              <label>アスペクト線<select class="transit-date-input" id="lifeLines"><option value="tn">トランジット → ネイタル</option><option value="nn">ネイタル同士</option><option value="both">両方</option><option value="none">表示しない</option></select></label>
+              <label>オーブ<select class="transit-date-input" id="lifeOrb"><option value="1">1°以内</option><option value="3" selected>3°以内</option><option value="5">5°以内</option></select></label>
+            </div>
+            <div class="chart-wrap"><canvas id="lifeChart"></canvas></div>
+            <h4 class="t">ネイタルへのアスペクト（強い順）</h4><div id="lifeContacts"></div>
+            <h4 class="t">ゆっくり動く天体がいたハウス</h4><div id="lifeHouses"></div>
+            <h4 class="t">空全体の動き（食は前後30日、星座移動は前後60日）</h4><div id="lifeSky"></div>
+          </div>
+        </div>
       </div>
     </div>
     <div id="pane-planets" class="tab-pane">
@@ -782,6 +872,11 @@ async function getCoords(c){
   if(warn){warn.textContent='⚠ 「'+c+'」が見つかりませんでした。緯度・経度を直接入力してください。';warn.style.color='#c0392b';warn.style.background='rgba(192,57,43,0.08)';warn.style.display='block';}
   return[35.6762,139.6503];
 }
+// 場所の時差。経度からの概算だが、日本の東端（釧路・帯広など）と西端（石垣・宮古など）は概算だと1時間ずれるため+9に固定
+function birthTz(lat,lon){
+  const east=lat>=24&&lat<=46&&lon>=142&&lon<=154,west=lat>=24&&lat<=30&&lon>=122.9&&lon<=128;
+  return east||west?9:Math.round(lon/15);
+}
 function toJD(y,mo,d,h,mi,tz){const ut=h+mi/60-tz,day=d+ut/24;let yr=y,m=mo;if(m<=2){yr--;m+=12;}const A=Math.floor(yr/100),B=2-A+Math.floor(A/4);return Math.floor(365.25*(yr+4716))+Math.floor(30.6001*(m+1))+day+B-1524.5;}
 function calcPlanet(p,jd){
   const date=new Date((jd-2440587.5)*86400000);
@@ -1079,7 +1174,8 @@ function wheelAspectColor(asp){return asp.ang===0?'#b8860b':(asp.ang===90||asp.a
 // 二重円。外→内：トランジット天体／サイン（度数目盛り）／ネイタル天体／アスペクト線／ハウス番号
 // size は表示サイズ(px)。内部は800×800の座標で描く
 // single を渡すと外側の天体帯がない一重円になる（マンデン図用）：{jd, sel:選択ハウス, orb:アスペクト線のオーブ, left:[見出し,行], right:[見出し,行]}
-function drawChart(canvas,pos,houses,todayPos,size,single){
+// lines を渡すと、アスペクト線の設定を画面の選択欄でなくその値にする（人生年表用）：{mode, orb}
+function drawChart(canvas,pos,houses,todayPos,size,single,lines){
   const sel=single?single.sel:selHouse;
   const ratio=Math.max(2,window.devicePixelRatio||1),B=800,C=B/2;
   canvas.width=canvas.height=Math.round(size*ratio);
@@ -1131,7 +1227,7 @@ function drawChart(canvas,pos,houses,todayPos,size,single){
   disc(HC,CREAM);ring(HC,INK,1);
 
   // アスペクト線。ネイタル同士は通常オーブ、トランジットは選択したオーブ以内（狭いほど太く濃い）
-  const mode=single?'nn':document.getElementById('lineMode').value,maxOrb=parseFloat(document.getElementById('lineOrb').value);
+  const mode=single?'nn':lines?lines.mode:document.getElementById('lineMode').value,maxOrb=lines?lines.orb:parseFloat(document.getElementById('lineOrb').value);
   const aspLine=(a,b,limit)=>{
     const asp=getAspect(a,b);if(!asp)return;
     const o=parseFloat(asp.orb);if(o>limit)return;
@@ -1205,7 +1301,7 @@ async function calculate(){
   btn.textContent='📍 場所を取得中...';btn.disabled=true;
   const[lat,lon]=await getCoords(place);
   btn.textContent='✦ チャートを生成する ✦';btn.disabled=false;
-  const tz=Math.round(lon/15),jd=toJD(y,mo,d,h,mi,tz);
+  const tz=birthTz(lat,lon),jd=toJD(y,mo,d,h,mi,tz);
   const pos={};PLANETS.forEach(p=>pos[p]=calcPlanet(p,jd));
   const houses=useSolar?calcSolarHouses(pos.Sun):calcHouses(jd,lat,lon);
   CD={pos,houses,jd,birthDate:dateStr,birthTime:timeStr,birthPlace:place,solarHouse:useSolar};
@@ -1224,6 +1320,7 @@ function renderAll(){
   const tp=getTodayPos();
   renderWheel(tp);
   renderPlanets(tp);renderHouses(tp);renderAspects();renderTransits(tp);renderNumerology();
+  LifeTimeline.onUpdate(tp);
   const sb=document.getElementById('solarBadge');
   if(sb)sb.style.display=(CD&&CD.solarHouse)?'inline-block':'none';
 }
@@ -1479,7 +1576,7 @@ function findEphLunations(jdA,jdB){
 }
 
 function buildEphemerisRows(year,month,lat,lon,natalHouses){
-  const tz=Math.round(lon/15);
+  const tz=birthTz(lat,lon);
   const startMo=month===0?1:month,endMo=month===0?12:month;
   const startDate=new Date(year,startMo-1,1),endDate=new Date(year,endMo,0);
 
@@ -1657,6 +1754,9 @@ let LT_RESULT=null,LT_META=null;
 function jdToDate(jd){return new Date((jd-2440587.5)*86400000);}
 function fmtDate(jd){const dt=jdToDate(jd);return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth()+1).padStart(2,'0')}-${String(dt.getUTCDate()).padStart(2,'0')}`;}
 function diffAbs(a,b){return Math.abs(circDiff(a,b));}
+// 黄経a・bがアスペクトangからどれだけ離れているか。成立の瞬間に必ず符号が変わる
+// （0°・180°は離角が折り返して符号が変わらないため、符号つきの差で見る。真裏でも符号が飛ぶので、呼び出し側は|値|<90の時だけ成立とみなす）
+function aspectGap(a,b,ang){return ang===0||ang===180?circDiff(a,b+ang):diffAbs(a,b)-ang;}
 function ltDirectionAt(p,jd){if(p==='Sun'||p==='Moon')return'-';return circDiff(calcPlanet(p,jd+0.5),calcPlanet(p,jd-0.5))>=0?'D':'R';}
 
 function findHouseCrossingJD(p,jdA,jdB,houses,houseA){
@@ -1680,7 +1780,7 @@ function findStationJD(p,jdA,jdB){
   return(lo+hi)/2;
 }
 function findAspectExactJD(p,natalDeg,jdA,jdB,targetAngle){
-  function f(t){return diffAbs(calcPlanet(p,t),natalDeg)-targetAngle;}
+  function f(t){return aspectGap(calcPlanet(p,t),natalDeg,targetAngle);}
   let lo=jdA,hi=jdB,flo=f(lo);
   for(let i=0;i<28;i++){
     const mid=(lo+hi)/2,fm=f(mid);
@@ -1746,10 +1846,10 @@ function buildLongTermReport(planets,startJD,endJD,natalPos,natalHouses){
     Object.keys(natalPos).forEach(np=>{
       const nd=natalPos[np];
       MAJOR_ASPECTS.forEach(({ang,name,sym,cls})=>{
-        let prevDiff=diffAbs(posAt(samples[0]),nd)-ang;
+        let prevDiff=aspectGap(posAt(samples[0]),nd,ang);
         for(let i=1;i<samples.length;i++){
-          const curDiff=diffAbs(posAt(samples[i]),nd)-ang;
-          if((prevDiff<=0&&curDiff>0)||(prevDiff>=0&&curDiff<0)){
+          const curDiff=aspectGap(posAt(samples[i]),nd,ang);
+          if(Math.abs(prevDiff)<90&&((prevDiff<=0&&curDiff>0)||(prevDiff>=0&&curDiff<0))){
             const jd=findAspectExactJD(p,nd,samples[i-1],samples[i],ang);
             aspectEvents.push({jd,natalPlanet:np,aspectName:name,sym,cls});
           }
@@ -2223,5 +2323,6 @@ document.getElementById('compareBtn').addEventListener('click',renderComparison)
 <script src="./market-data.js"></script>
 <script src="./calendar-ui.js"></script>
 <script src="./mundane.js"></script>
+<script src="./life-timeline.js"></script>
 </body>
 </html>

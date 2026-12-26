@@ -55,7 +55,7 @@ const SkyEvents = (() => {
 
   // 惑星同士（両方が動く）のアスペクトが正確に成立する瞬間を二分探索
   function findTransitAspectExactJD(p1,p2,jdA,jdB,targetAngle){
-    function f(t){ return diffAbs(calcPlanet(p1,t), calcPlanet(p2,t)) - targetAngle; }
+    function f(t){ return aspectGap(calcPlanet(p1,t), calcPlanet(p2,t), targetAngle); }
     let lo=jdA, hi=jdB, flo=f(lo);
     for(let i=0;i<28;i++){
       const mid=(lo+hi)/2, fm=f(mid);
@@ -189,10 +189,10 @@ const SkyEvents = (() => {
       const pos1=samples.map(t=>calcPlanet(p1,t));
       const pos2=samples.map(t=>calcPlanet(p2,t));
       ASPECT_DEFS.forEach(def=>{
-        let prev=diffAbs(pos1[0],pos2[0])-def.ang;
+        let prev=aspectGap(pos1[0],pos2[0],def.ang);
         for(let k=1;k<samples.length;k++){
-          const cur=diffAbs(pos1[k],pos2[k])-def.ang;
-          if((prev<=0&&cur>0)||(prev>=0&&cur<0)){
+          const cur=aspectGap(pos1[k],pos2[k],def.ang);
+          if(Math.abs(prev)<90&&((prev<=0&&cur>0)||(prev>=0&&cur<0))){
             const jd=findTransitAspectExactJD(p1,p2,samples[k-1],samples[k],def.ang);
             events.push(makeAspectEvent(p1,p2,jd,def));
           }
@@ -400,6 +400,8 @@ const SkyEvents = (() => {
     const types = filters.types || ['aspect','ingress','station','moonphase','eclipse','node','pattern'];
     let events=[];
     if(types.includes('aspect'))   events=events.concat(scanAspectEvents(bodies,startJD,endJD,orbs));
+    // 太陽と月の0°・180°は新月・満月そのものなので、月相を出す時は重ねて出さない
+    if(types.includes('moonphase'))events=events.filter(e=>!(e.type==='aspect'&&e.bodies.includes('Sun')&&e.bodies.includes('Moon')&&[0,180].includes(e.aspect.angle)));
     if(types.includes('ingress'))  events=events.concat(scanIngressEvents(bodies,startJD,endJD));
     if(types.includes('station'))  events=events.concat(scanStationEvents(bodies,startJD,endJD));
     if(types.includes('moonphase'))events=events.concat(scanMoonPhaseEvents(startJD,endJD));
