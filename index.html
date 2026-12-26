@@ -271,8 +271,9 @@
 .life-hit { background: #fff3c4; box-shadow: inset 4px 0 0 var(--gold); padding-left: 10px; }
 #lifeSrHead, .life-sum { cursor: pointer; font-family: sans-serif; font-size: 13px; font-weight: 700; line-height: 1.6; color: var(--navy); }
 #lifeSrInput { flex: 1 1 160px; width: auto; min-width: 0; font-size: 16px; }
-.life-home { display: inline-block; font-family: sans-serif; font-size: 12px; background: #fff; border-radius: 4px; padding: 3px 8px; margin: 2px 0; }
-.life-home button { border: none; background: none; cursor: pointer; font-size: 14px; padding: 2px 6px; color: var(--muted); }
+#homeList .hcard-p { font-family: sans-serif; font-size: 13px; line-height: 1.7; padding: 6px 0; border-bottom: 1px solid rgba(26,42,74,0.1); }
+#homeList small { display: block; font-size: 12px; color: var(--muted); }
+#homeForm { margin-top: 10px; }
 .life-row.active { background: #fff3c4; box-shadow: inset 4px 0 0 var(--gold); }
 .life-age { width: 42px; flex-shrink: 0; font-size: 13px; font-weight: 700; color: var(--gold); }
 .life-body { min-width: 0; flex: 1; }
@@ -493,6 +494,24 @@
         <div class="life-btns"><button type="button" class="today-btn" id="lifeAddComment">年表に反映</button><button type="button" class="action-btn" id="lifeAdd">＋ 項目を選んで追加</button><button type="button" class="action-btn" id="lifeHidden" hidden>隠した項目を戻す</button></div>
         <div><span id="lifeMsg" class="m-msg" role="status"></span> <button type="button" class="nav-btn" id="lifeUndo" hidden>元に戻す</button></div>
       </div>
+      <details id="homeBox" class="life-comment"><summary class="life-sum" id="homeHead">🏠 引っ越しの記録</summary>
+        <p class="m-msg">引っ越した時期と市区町村を登録すると、毎年のソーラーリターンを、その誕生日に住んでいた場所で計算します。</p>
+        <div id="homeList"></div>
+        <form id="homeForm">
+          <div class="life-fields">
+            <label id="homeFromWrap">年表の引っ越しから<select class="form-input" id="homeFrom"></select></label>
+            <label>引っ越した年（西暦）<input class="form-input" type="text" inputmode="numeric" id="homeY" maxlength="4"></label>
+            <label>月<select class="form-input" id="homeM"></select></label>
+            <label>日（わかれば）<input class="form-input" type="text" inputmode="numeric" id="homeD" maxlength="2"></label>
+            <label>引っ越し先の市区町村<input class="form-input" type="text" id="homePlace" list="lifeCities" maxlength="60" placeholder="例: 宜野湾市"></label>
+          </div>
+          <datalist id="lifeCities"></datalist>
+          <div class="life-btns"><button class="today-btn" id="homeSave">登録</button><button type="button" class="action-btn" id="homeCancel" hidden>やめる</button></div>
+          <p class="m-msg" id="homeMsg" role="status"></p>
+          <div class="life-btns" id="homeCands"></div>
+          <p class="m-msg">入れた地名だけを、地図サービス（OpenStreetMap）に送って位置を調べます。記録はこのブラウザの中に保存されます。</p>
+        </form>
+      </details>
       <form id="lifeForm" class="life-comment" hidden>
         <p class="life-lbl" id="lifeFormTitle"></p>
         <div class="life-fields">
@@ -531,9 +550,7 @@
               <div class="life-btns"><button type="button" class="nav-btn" id="lifeSrPrev">← 前の年</button><button type="button" class="nav-btn" id="lifeSrNext">次の年 →</button><button type="button" class="nav-btn" id="lifeSrNow">この年に戻す</button></div>
               <div class="chart-wrap"><canvas id="lifeSrChart"></canvas></div>
               <div id="lifeSrText"></div>
-              <form id="lifeSrPlace"><label class="life-lbl" for="lifeSrInput" id="lifeSrPlaceLabel"></label>
-                <div class="life-btns"><input class="form-input" type="text" id="lifeSrInput" list="lifeCities" maxlength="40"><datalist id="lifeCities"></datalist><button class="today-btn">この場所で計算</button></div>
-                <p id="lifeSrHomes"></p></form>
+              <div id="lifeSrPlace"><p class="m-msg" id="lifeSrPlaceText"></p><div class="life-btns"><button type="button" class="nav-btn" id="lifeSrOpen">引っ越しの記録を開く</button></div></div>
               <p class="m-msg" id="lifeSrMsg" role="status"></p>
             </details>
             <details id="lifeRetBox" open><summary class="life-sum">この時のリターン周期（月〜冥王星・キロン）</summary><p class="m-msg">黄色はリターンの前後（月1日、水星・金星・太陽14日、火星30日、木星・ドラゴンヘッド90日、土星・キロン・天王星180日以内）。</p><div id="lifeReturns"></div></details>
@@ -2361,13 +2378,13 @@ function renderComparison(){
 }
 document.getElementById('compareBtn').addEventListener('click',renderComparison);
 </script>
-<script src="./sky-events.js?v=15.1"></script>
+<script src="./sky-events.js?v=15.2"></script>
 <script src="./journal-store.js"></script>
 <script src="./economic-events-data.js"></script>
 <script src="./market-data.js"></script>
 <script src="./calendar-ui.js"></script>
 <script src="./mundane.js"></script>
-<script src="./chiron-data.js?v=15.1"></script>
-<script src="./life-timeline.js?v=15.1"></script>
+<script src="./chiron-data.js?v=15.2"></script>
+<script src="./life-timeline.js?v=15.2"></script>
 </body>
 </html>

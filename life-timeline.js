@@ -304,8 +304,13 @@ const LifeTimeline = (() => {
   const SR_AXES = [[0,'AC'],[9,'MC'],[6,'DC'],[3,'IC']];
   // 幅のある時期が、次の誕生日をまたぐかどうかの判定に使う日数
   const SPREAD = {day:0.5,month:16,season:46,year:184};
+  let _sj = {who:'',m:{}};
   function solarJD(n){
     if(n<=0) return CD.jd;
+    if(_sj.who!==CD.jd) _sj = {who:CD.jd,m:{}};
+    return _sj.m[n]||(_sj.m[n] = calcSolarJD(n));
+  }
+  function calcSolarJD(n){
     let t = CD.jd+n*SUN_YEAR;
     for(let i=0;i<8;i++){ const d = circDiff(CD.pos.Sun,calcPlanet('Sun',t)); t += d/0.9856; if(Math.abs(d)<1e-7) break; }
     return t;
@@ -316,8 +321,17 @@ const LifeTimeline = (() => {
     while(n>0&&solarJD(n)>jd) n--;
     return n;
   }
-  const homes = () => [{n:0,name:CD.birthPlace,lat:CD.lat,lon:CD.lon},...data().homes].sort((a,b) => a.n-b.n);
-  const homeAt = (H,n) => H.filter(h => h.n<=n).pop();
+  // 住んでいた場所。{id,date,name,lat,lon} は引っ越した日から、{n,…}（v15.1までの形）は n歳の誕生日から使う
+  const homeKey = h => h.id||'n'+h.n;
+  const homeSpan = w => w.prec==='day' ? [toJD(w.y,w.m,w.d,0,0,9),toJD(w.y,w.m,w.d,24,0,9)] : w.prec==='month' ? [toJD(w.y,w.m,1,0,0,9),toJD(w.y,w.m,daysInMonth(w.y,w.m),24,0,9)] : [toJD(w.y,1,1,0,0,9),toJD(w.y,12,31,24,0,9)];
+  function homes(){
+    const L = data().homes.map(h => { const [from,to] = h.date ? homeSpan(h.date) : [solarJD(h.n)-1e-4,0]; return {...h,from,to:h.date&&h.date.prec!=='day'?to:0}; }).sort((a,b) => a.from-b.from);
+    return [{birth:true,name:CD.birthPlace,lat:CD.lat,lon:CD.lon,from:-Infinity,to:0},...L];
+  }
+  const homeAt = (H,n) => n<=0 ? H[0] : H.filter(h => h.from<=solarJD(n)).pop();
+  const homeText = h => h.birth ? '生まれた場所' : h.date ? `${when(h.date)}〜` : `${h.n}歳の誕生日〜`;
+  // 引っ越しの月・年の中に誕生日があると、引っ越しの前か後か決められない
+  const homeFuzzy = (H,n) => n>0&&H.find(h => h.to&&solarJD(n)>=h.from&&solarJD(n)<h.to);
   let _solar = {who:'',m:{}};
   function solar(n,H = homes()){
     if(_solar.who!==CD.jd) _solar = {who:CD.jd,m:{}};
@@ -392,6 +406,7 @@ const LifeTimeline = (() => {
       lastAge = age;
     });
     if(!passed) html += '<div class="life-now">いま</div>';
+    renderHomes();
     $('lifeList').innerHTML = html;
     $('lifeCount').textContent = `できごと ${evs.length}件${scan&&scan.ready?`・天体の節目とリターン ${shown.length-evs.length-srs.length}件`:'・天体の節目を計算中…'}${srs.length?`・ソーラーリターン ${srs.length}回`:''}`;
     renderDetail();
@@ -496,33 +511,90 @@ const LifeTimeline = (() => {
     }else html += '<div class="hcard-p"><small>出生時刻が不明のため、リターンの時刻は半日ほど、月は7°ほどずれることがあります。ACとハウスは時刻で大きく変わるので表示していません。</small></div>';
     $('lifeSrText').innerHTML = html;
     $('lifeSrPrev').disabled = n<=0; $('lifeSrNow').hidden = !st.srOff;
-    $('lifeSrPlace').hidden = CD.solarHouse||!n; $('lifeSrPlaceLabel').textContent = `${n}歳の誕生日にいた場所（次に変えるまで、その後の年にも使います）`;
-    if($('lifeSrInput')!==document.activeElement) $('lifeSrInput').value = S.home.name;
-    $('lifeSrHomes').innerHTML = H.length>1 ? H.map(h => `<span class="life-home">${h.n?h.n+'歳〜':'生まれ〜'} ${esc(h.name)}${h.n?` <button type="button" data-home="${h.n}" aria-label="${h.n}歳からの${esc(h.name)}を取り消す">×</button>`:''}</span>`).join(' ') : '';
-    $('lifeSrBox').dataset.n = n;
+    const fz = homeFuzzy(H,n);
+    $('lifeSrPlace').hidden = CD.solarHouse||!n;
+    $('lifeSrPlaceText').innerHTML = `計算した場所：<b>${esc(S.home.name)}</b>（${homeText(S.home)}）${fz?`<br>引っ越しの時期（${when(fz.date)}）の中に誕生日があるため、前後が決めきれず「${esc(S.home.name)}」で計算しています。引っ越しの月日を入れると正確になります。`:''}`;
     if(!$('lifeSrBox').open) return;
     const w = $('lifeDetail').clientWidth-28;
     drawChart($('lifeSrChart'),S.pos,S.houses||calcSolarHouses(S.pos.Sun),null,Math.max(260,Math.min(560,w)),{jd:S.jd,sel:null,orb:5,
       left:[n?`${n}歳のソーラーリターン`:'ネイタル',time(S.jd).split(' ')],right:[CD.solarHouse?'時刻不明':S.home.name,CD.solarHouse?['ハウスは太陽起点']:[]]});
   }
-  async function setHome(){
-    const n = Number($('lifeSrBox').dataset.n), who = CD.birthDate, q = $('lifeSrInput').value.trim(), say = (t,err) => { $('lifeSrMsg').textContent = t; $('lifeSrMsg').classList.toggle('err',!!err); };
-    if(!q) return say('場所を入れてください。',true);
-    let at = homes().find(h => h.name===q)||null;
-    if(!at&&CITIES[q.toLowerCase()]) at = {lat:CITIES[q.toLowerCase()][0],lon:CITIES[q.toLowerCase()][1]};
-    if(!at){
-      say(`「${q}」を探しています…`);
-      try{
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1&accept-language=ja`);
-        if(!res.ok) throw 0;
-        const d = await res.json(); if(!d.length) return say(`「${q}」は見つかりませんでした。市区町村名などで試してください。`,true);
-        at = {lat:parseFloat(d[0].lat),lon:parseFloat(d[0].lon)};
-      }catch{ return say('地名検索につながりませんでした。近くの県庁所在地の名前なら、検索なしで使えます。',true); }
-      if(CD.birthDate!==who) return;
-    }
-    if(Math.abs(at.lat)>66) return say('緯度66°より北・南の場所は、ハウスを計算できません。',true);
-    if(!save({homes:[...data().homes.filter(h => h.n!==n),{n,name:q,lat:at.lat,lon:at.lon}]})) return say('保存できませんでした。',true);
-    $('lifeSrInput').blur(); say(`${n}歳の誕生日から「${q}」で計算します。`); render();
+
+  // ---- 引っ越しの記録（ソーラーリターンの場所） ----
+  const homeSay = (t,err) => { $('homeMsg').textContent = t; $('homeMsg').classList.toggle('err',!!err); };
+  let homeNo = 0;
+  function renderHomes(){
+    const H = homes(), last = H.length-1;
+    $('homeHead').textContent = `🏠 引っ越しの記録${last?`（${last}件）`:''}：ソーラーリターンの場所`;
+    $('homeList').innerHTML = H.map((h,i) => {
+      // この場所で迎えた誕生日（何歳から何歳まで）
+      const a = h.birth ? 1 : solarIndex(h.from)+1, z = i<last ? solarIndex(H[i+1].from) : Infinity;
+      const use = z<a ? '誕生日を迎えていないため、ソーラーリターンには使いません' : `${a===z?`${a}歳`:`${a}歳〜${z===Infinity?'':z+'歳'}`}のソーラーリターンに使用`;
+      const n = h.to&&solarIndex(h.to)>solarIndex(h.from) ? '。誕生日と重なる時期なので、月日まで入れると正確です' : '';
+      return `<div class="hcard-p"><b>${homeText(h)}　${esc(h.name)}</b>${h.birth?'':` <button type="button" class="nav-btn" data-hedit="${homeKey(h)}">直す</button> <button type="button" class="nav-btn" data-hdel="${homeKey(h)}">削除</button>`}<small>${use}${n}</small></div>`;
+    }).join('');
+    const mv = events().filter(e => e.cat==='move');
+    $('homeFromWrap').hidden = !mv.length;
+    $('homeFrom').innerHTML = '<option value="">選ぶと日付が入ります</option>'+mv.map(e => `<option value="${esc(e.id)}">${esc(`${when(e.date)} ${e.title}`)}</option>`).join('');
+  }
+  function homeDate(w){ $('homeY').value = w?w.y:''; $('homeM').value = w&&(w.prec==='day'||w.prec==='month')?w.m:''; $('homeD').value = w&&w.prec==='day'?w.d:''; }
+  function homeReset(){ homeNo++; st.homeEdit = null; st.cands = null; homeDate(null); $('homePlace').value = ''; $('homeCands').innerHTML = ''; $('homeSave').textContent = '登録'; $('homeCancel').hidden = true; homeSay(''); }
+  function homeEdit(key){
+    const h = data().homes.find(x => homeKey(x)===key); if(!h) return;
+    homeReset(); st.homeEdit = key;
+    let w = h.date; if(!w){ const t = jdToJST(solarJD(h.n)); w = {y:t.getUTCFullYear(),m:t.getUTCMonth()+1,d:t.getUTCDate(),prec:'day'}; }
+    homeDate(w); $('homePlace').value = h.name; $('homeSave').textContent = '変更を保存'; $('homeCancel').hidden = false; $('homeY').focus();
+  }
+  // 入力欄の時期。まちがいがあれば文字列（理由）を返す
+  function readHomeDate(){
+    const y = Number($('homeY').value), m = Number($('homeM').value), dt = $('homeD').value.trim(), d = Number(dt);
+    if(!Number.isInteger(y)||y<1800||y>2200) return '引っ越した年を西暦4けたで入れてください。';
+    if(dt&&!m) return '日を入れる時は、月も選んでください。';
+    if(dt&&(!Number.isInteger(d)||!validDay(y,m,d))) return 'その日付は存在しません。';
+    const w = {y,m:m||1,d:d||1,t:'',prec:d?'day':m?'month':'year',label:''};
+    if(homeSpan(w)[1]<=CD.jd) return '生まれる前の日付です。';
+    if(data().homes.some(h => h.date&&homeKey(h)!==st.homeEdit&&when(h.date)===when(w))) return '同じ時期の記録がすでにあります。一覧の「直す」から変更してください。';
+    return w;
+  }
+  function storeHome(p){
+    const w = readHomeDate(); if(typeof w==='string') return homeSay(w,true);
+    if(!(Math.abs(p.lat)<=66&&Math.abs(p.lon)<=180)) return homeSay('緯度66°より北・南の場所は、ハウスを計算できません。',true);
+    const old = st.homeEdit, id = old&&!/^n\d+$/.test(old) ? old : 'h'+newId();
+    if(!save({homes:[...data().homes.filter(h => homeKey(h)!==old),{id,date:w,name:p.name,lat:p.lat,lon:p.lon}]})) return homeSay('保存できませんでした。',true);
+    homeReset(); homeSay(`${when(w)}から「${p.name}」（北緯${p.lat.toFixed(2)}° 東経${p.lon.toFixed(2)}°）で計算します。`.replace(/北緯-/,'南緯').replace(/東経-/,'西経')); render();
+  }
+  async function submitHome(ev){
+    ev.preventDefault();
+    const q = $('homePlace').value.normalize('NFKC').trim(), who = st.person, no = ++homeNo, w = readHomeDate();
+    $('homeCands').innerHTML = ''; st.cands = null;
+    if(typeof w==='string') return homeSay(w,true);
+    if(!q) return homeSay('引っ越し先の市区町村を入れてください。',true);
+    const known = homes().find(h => h.name===$('homePlace').value.trim()||h.name===q), c = CITIES[q.toLowerCase()]||CITIES[q.replace(/市$/,'')];
+    if(known) return storeHome({name:known.name,lat:known.lat,lon:known.lon});
+    if(c) return storeHome({name:q,lat:c[0],lon:c[1]});
+    homeSay(`「${q}」を探しています…`);
+    let L;
+    try{
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=10&accept-language=ja&layer=address`);
+      if(!res.ok) throw 0;
+      L = await res.json();
+    }catch{ if(no===homeNo) homeSay('地名検索につながりませんでした。近くの県庁所在地の名前なら、検索なしで登録できます。',true); return; }
+    if(no!==homeNo||who!==st.person) return;
+    // 「府中市（広島県）」のように、都道府県つきの名前にする
+    const seen = new Set(), area = L.filter(x => x.class==='boundary'||x.class==='place');
+    st.cands = (area.length?area:L).map(x => {
+      const p = String(x.display_name).split(', ').filter(t => t!=='日本'&&!/^[\d-]+$/.test(t)), rest = p.slice(1).reverse().join(' ');
+      return {name:rest?`${p[0]}（${rest}）`:p[0],lat:parseFloat(x.lat),lon:parseFloat(x.lon)};
+    }).filter(x => !seen.has(x.name)&&seen.add(x.name));
+    if(!st.cands.length) return homeSay(`「${q}」は見つかりませんでした。「市」「町」までつけるか、都道府県名を先頭につけて試してください。`,true);
+    if(st.cands.length===1) return storeHome(st.cands[0]);
+    homeSay('同じ名前の場所があります。どれか選んでください。');
+    $('homeCands').innerHTML = st.cands.map((x,i) => `<button type="button" class="action-btn" data-cand="${i}">${esc(x.name)}</button>`).join('');
+  }
+  function removeHome(key){
+    const D = data(), h = homes().find(x => !x.birth&&homeKey(x)===key); if(!h) return;
+    if(!save({homes:D.homes.filter(x => homeKey(x)!==key)})) return;
+    homeReset(); st.undo = {who:CD.birthDate,homes:D.homes}; msg(`引っ越しの記録「${h.name}」を削除しました。`,false,true); render();
   }
   function renderDetail(tp){
     const e = current(); $('lifeEmpty').hidden = !!e; $('lifeCard').hidden = !e;
@@ -632,8 +704,8 @@ const LifeTimeline = (() => {
         if(!/^\d{4}-\d\d-\d\d$/.test(k)||!v||!Array.isArray(v.custom)) return;
         const mine = {...blank(),...all[k]}, add = v.custom.filter(c => c&&/^[\w-]+$/.test(c.id)&&typeof c.title==='string'&&okDate(c.date));
         const ov = Object.fromEntries(Object.entries(v.overrides||{}).filter(([,o]) => o&&(!o.date||okDate(o.date))));
-        const hs = (Array.isArray(v.homes)?v.homes:[]).filter(h => h&&Number.isInteger(h.n)&&h.n>0&&typeof h.name==='string'&&Math.abs(h.lat)<=66&&Math.abs(h.lon)<=180);
-        all[k] = {...mine,homes:[...mine.homes.filter(h => !hs.some(x => x.n===h.n)),...hs],path:PATHS.some(p => p[0]===v.path)?v.path:mine.path,overrides:{...mine.overrides,...ov},custom:[...mine.custom.filter(c => !add.some(x => x.id===c.id)),...add]};
+        const hs = (Array.isArray(v.homes)?v.homes:[]).filter(h => h&&(h.date?okDate(h.date)&&/^\w+$/.test(h.id):Number.isInteger(h.n)&&h.n>0)&&typeof h.name==='string'&&Math.abs(h.lat)<=66&&Math.abs(h.lon)<=180);
+        all[k] = {...mine,homes:[...mine.homes.filter(h => !hs.some(x => homeKey(x)===homeKey(h))),...hs],path:PATHS.some(p => p[0]===v.path)?v.path:mine.path,overrides:{...mine.overrides,...ov},custom:[...mine.custom.filter(c => !add.some(x => x.id===c.id)),...add]};
         n++;
       });
       if(!n) throw 0;
@@ -646,7 +718,7 @@ const LifeTimeline = (() => {
     const who = [CD.birthDate,CD.jd,CD.houses.join()].join();
     if(who!==st.person){
       if(!st.person.startsWith(CD.birthDate)){ st.sel = null; st.undo = null; $('lifeComment').value = ''; msg(''); }
-      st.person = who; $('lifeForm').hidden = true; scan = null; scanNo++;
+      st.person = who; $('lifeForm').hidden = true; homeReset(); scan = null; scanNo++;
     }
     if(!$('pane-life').classList.contains('active')) return;
     if(!scan){ startScan(); render(); return; }
@@ -674,7 +746,7 @@ const LifeTimeline = (() => {
     $('lifeEdit').addEventListener('click',() => openForm(current()));
     $('lifeDel').addEventListener('click',removeCurrent);
     $('lifeReset').addEventListener('click',() => { const id = st.sel, o = {...data().overrides}; delete o[id]; if(save({overrides:o})){ msg('初期値に戻しました。'); render(); select(id); } });
-    $('lifeUndo').addEventListener('click',() => { const u = st.undo; if(u&&u.who===CD.birthDate&&save({overrides:u.overrides,custom:u.custom})) msg('元に戻しました。'); st.undo = null; render(); });
+    $('lifeUndo').addEventListener('click',() => { const u = st.undo; if(u&&u.who===CD.birthDate){ const {who,...old} = u; if(save(old)) msg('元に戻しました。'); } st.undo = null; render(); });
     $('lifeHidden').addEventListener('click',() => { const o = Object.fromEntries(Object.entries(data().overrides).map(([k,v]) => [k,{...v}])); Object.keys(o).forEach(k => { delete o[k].hidden; if(!Object.keys(o[k]).length) delete o[k]; }); if(save({overrides:o})) msg('隠した項目を戻しました。'); render(); });
     $('lifeLines').insertAdjacentHTML('beforeend','<option value="ts">トランジット → ソーラーリターン</option><option value="sn">ソーラーリターン → ネイタル</option>');
     $('lifeWheel').addEventListener('change',e => { save({wheel:e.target.value}); renderDetail(); });
@@ -684,8 +756,13 @@ const LifeTimeline = (() => {
     const shift = d => { st.srOff = d&&st.srOff+d; $('lifeSrMsg').textContent = ''; renderDetail(); };
     $('lifeSrPrev').addEventListener('click',() => shift(-1)); $('lifeSrNext').addEventListener('click',() => shift(1)); $('lifeSrNow').addEventListener('click',() => shift(0));
     $('lifeSrBox').addEventListener('toggle',() => { if(CD&&current()) renderSolar(current()); });
-    $('lifeSrPlace').addEventListener('submit',e => { e.preventDefault(); setHome(); });
-    $('lifeSrHomes').addEventListener('click',e => { const b = e.target.closest('[data-home]'); if(b&&save({homes:data().homes.filter(h => h.n!==Number(b.dataset.home))})){ $('lifeSrMsg').textContent = '取り消しました。'; render(); } });
+    $('homeM').innerHTML = '<option value="">不明</option>'+Array.from({length:12},(_,i) => `<option value="${i+1}">${i+1}月</option>`).join('');
+    $('lifeSrOpen').addEventListener('click',() => { $('homeBox').open = true; $('homeBox').scrollIntoView({behavior:'smooth',block:'start'}); });
+    $('homeForm').addEventListener('submit',submitHome);
+    $('homeCancel').addEventListener('click',homeReset);
+    $('homeFrom').addEventListener('change',e => { const x = events().find(v => v.id===e.target.value); if(x) homeDate(x.date); });
+    $('homeCands').addEventListener('click',e => { const b = e.target.closest('[data-cand]'); if(b&&st.cands) storeHome(st.cands[b.dataset.cand]); });
+    $('homeList').addEventListener('click',e => { const a = e.target.closest('[data-hedit]'), b = e.target.closest('[data-hdel]'); if(a) homeEdit(a.dataset.hedit); if(b) removeHome(b.dataset.hdel); });
     $('lifeCsv').addEventListener('click',csv);
     $('lifeBackup').addEventListener('click',backup);
     $('lifeRestore').addEventListener('click',() => $('lifeFile').click());
@@ -693,5 +770,5 @@ const LifeTimeline = (() => {
     window.addEventListener('resize',() => { if(CD&&$('pane-life').classList.contains('active')&&current()){ drawWheel(getTodayPos()); renderSolar(current()); } });
   })();
 
-  return {triple,usual,solar,solarJD,solarIndex,around,onUpdate,parseLine,events,crossings,skyRows,contacts,select,state:st,get scan(){return scan;}};
+  return {homes,homeAt,triple,usual,solar,solarJD,solarIndex,around,onUpdate,parseLine,events,crossings,skyRows,contacts,select,state:st,get scan(){return scan;}};
 })();
