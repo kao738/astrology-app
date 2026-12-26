@@ -1388,7 +1388,7 @@ function houseStay(p,jd){
 }
 function fmtStay(p,jd,none){
   if(jd===null)return none;
-  const t=fmtDate(jd+9/24).replace(/-/g,'/');
+  const t=fmtDate(jd).replace(/-/g,'/');
   return p==='Moon'?t+' '+jdToLocalHM(jd,9):t;
 }
 function posText(deg){const s=degToSDD(deg);return`${elSpan(s.si,SIGNS[s.si])} ${s.d}°${String(s.m).padStart(2,'0')}'`;}
@@ -1752,7 +1752,10 @@ const LT_TYPE_LABEL={ingress:'サイン移動',house:'ハウス移動',station:'
 let LT_RESULT=null,LT_META=null;
 
 function jdToDate(jd){return new Date((jd-2440587.5)*86400000);}
-function fmtDate(jd){const dt=jdToDate(jd);return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth()+1).padStart(2,'0')}-${String(dt.getUTCDate()).padStart(2,'0')}`;}
+// 日本時間での時計表示用（getUTC〜で読む）。+0.5秒は、0:00ちょうどが端数で前日になるのを防ぐため
+function jdToJST(jd){return jdToDate(jd+9/24+0.5/86400);}
+// 日本時間の日付 YYYY-MM-DD
+function fmtDate(jd){const dt=jdToJST(jd);return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth()+1).padStart(2,'0')}-${String(dt.getUTCDate()).padStart(2,'0')}`;}
 function diffAbs(a,b){return Math.abs(circDiff(a,b));}
 // 黄経a・bがアスペクトangからどれだけ離れているか。成立の瞬間に必ず符号が変わる
 // （0°・180°は離角が折り返して符号が変わらないため、符号つきの差で見る。真裏でも符号が飛ぶので、呼び出し側は|値|<90の時だけ成立とみなす）

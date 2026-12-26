@@ -102,7 +102,7 @@
     },30);
   }
 
-  function jdToYM(jd){ const d=jdToDate(jd); return {y:d.getUTCFullYear(), m:d.getUTCMonth()+1}; }
+  function jdToYM(jd){ const d=jdToJST(jd); return {y:d.getUTCFullYear(), m:d.getUTCMonth()+1}; }
 
   function render(){
     document.getElementById('seListWrap').style.display = state.view==='list' ? 'block':'none';

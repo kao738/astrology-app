@@ -65,14 +65,14 @@ const LifeTimeline = (() => {
   const birth = () => CD.birthDate.split('-').map(Number);
   const jdOf = w => { const [h,mi] = (w.t||'12:00').split(':').map(Number); return toJD(w.y,w.m,w.d,h,mi,9); };
   const nowJD = () => Date.now()/86400000+2440587.5;
-  const dayText = jd => fmtDate(jd+9/24).replace(/-/g,'/');
+  const dayText = jd => fmtDate(jd).replace(/-/g,'/');
   function when(w){
     if(w.prec==='day') return `${w.y}/${p2(w.m)}/${p2(w.d)}${w.t?' '+w.t:''}`;
     if(w.prec==='month') return `${w.y}年${w.m}月${w.label?`（${w.label}）`:''}`;
     return `${w.y}年${w.label?`（${w.label}）`:'ごろ'}`;
   }
   function ageAt(jd){
-    const [y,m,d] = birth(), t = jdToDate(jd+9/24);
+    const [y,m,d] = birth(), t = jdToJST(jd);
     return t.getUTCFullYear()-y-((t.getUTCMonth()+1)*100+t.getUTCDate()<m*100+d?1:0);
   }
   const validDay = (y,m,d) => m>=1&&m<=12&&d>=1&&d<=daysInMonth(y,m);
