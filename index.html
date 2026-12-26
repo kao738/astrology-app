@@ -274,6 +274,11 @@
 #homeList .hcard-p { font-family: sans-serif; font-size: 13px; line-height: 1.7; padding: 6px 0; border-bottom: 1px solid rgba(26,42,74,0.1); }
 #homeList small { display: block; font-size: 12px; color: var(--muted); }
 #homeForm { margin-top: 10px; }
+.life-place { background: #fff; border: 1.5px solid rgba(176,24,122,0.35); border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+.life-place .form-input { flex: 1 1 160px; width: auto; min-width: 0; font-size: 16px; }
+#placeRow[hidden], .life-place .life-btns:empty { display: none; }
+#placeMsg { color: var(--navy); font-weight: 700; }
+#placeMsg.err { color: #c0392b; }
 .life-row.active { background: #fff3c4; box-shadow: inset 4px 0 0 var(--gold); }
 .life-age { width: 42px; flex-shrink: 0; font-size: 13px; font-weight: 700; color: var(--gold); }
 .life-body { min-width: 0; flex: 1; }
@@ -539,6 +544,13 @@
             <h3 id="lifeTitle"></h3><p id="lifeSub"></p>
             <div id="lifePasses"></div>
             <div id="lifeMoved"><span id="lifeMovedText"></span> <button type="button" class="nav-btn" id="lifeBack">できごとの日に戻す</button></div>
+            <form id="placeForm" class="life-place">
+              <label class="life-lbl" for="placeInput">📍 この時の場所</label>
+              <div id="placeRow" class="life-btns"><input class="form-input" type="text" id="placeInput" list="lifeCities" maxlength="60"><select class="transit-date-input" id="placeScope" aria-label="場所を使う期間"><option value="once">この1年だけ</option><option value="on">この年から先ずっと</option></select><button class="today-btn">変更</button><button type="button" class="nav-btn" id="placeBack" hidden>指定を取り消す</button></div>
+              <div class="life-btns" id="placeCands"></div>
+              <p class="m-msg" id="placeMsg" role="status"></p>
+              <p class="m-msg" id="placeNote"></p>
+            </form>
             <div class="chart-opts">
               <label>図<select class="transit-date-input" id="lifeWheel"><option value="bi">二重円</option><option value="tri">三重円（＋ソーラーリターン）</option></select></label>
               <label>アスペクト線<select class="transit-date-input" id="lifeLines"><option value="tn">トランジット → ネイタル</option><option value="nn">ネイタル同士</option><option value="both">両方</option><option value="none">表示しない</option></select></label>
@@ -2378,13 +2390,13 @@ function renderComparison(){
 }
 document.getElementById('compareBtn').addEventListener('click',renderComparison);
 </script>
-<script src="./sky-events.js?v=15.2"></script>
+<script src="./sky-events.js?v=15.3"></script>
 <script src="./journal-store.js"></script>
 <script src="./economic-events-data.js"></script>
 <script src="./market-data.js"></script>
 <script src="./calendar-ui.js"></script>
 <script src="./mundane.js"></script>
-<script src="./chiron-data.js?v=15.2"></script>
-<script src="./life-timeline.js?v=15.2"></script>
+<script src="./chiron-data.js?v=15.3"></script>
+<script src="./life-timeline.js?v=15.3"></script>
 </body>
 </html>
