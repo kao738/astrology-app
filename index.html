@@ -264,6 +264,9 @@
 .life-row.sr { background: #eef4fb; border-top: 2px solid rgba(26,42,74,0.25); }
 .life-row.sr .life-title { font-size: 12.5px; }
 #lifeSrBox { margin: 12px 0; padding: 10px 12px; background: #eef4fb; border-radius: 8px; }
+#lifeWheel { max-width: 100%; }
+.life-pairs { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.life-pairs span { white-space: nowrap; }
 #lifeRetBox { margin: 12px 0; }
 .life-hit { background: #fff3c4; box-shadow: inset 4px 0 0 var(--gold); padding-left: 10px; }
 #lifeSrHead, .life-sum { cursor: pointer; font-family: sans-serif; font-size: 13px; font-weight: 700; line-height: 1.6; color: var(--navy); }
@@ -518,10 +521,12 @@
             <div id="lifePasses"></div>
             <div id="lifeMoved"><span id="lifeMovedText"></span> <button type="button" class="nav-btn" id="lifeBack">できごとの日に戻す</button></div>
             <div class="chart-opts">
+              <label>図<select class="transit-date-input" id="lifeWheel"><option value="bi">二重円</option><option value="tri">三重円（＋ソーラーリターン）</option></select></label>
               <label>アスペクト線<select class="transit-date-input" id="lifeLines"><option value="tn">トランジット → ネイタル</option><option value="nn">ネイタル同士</option><option value="both">両方</option><option value="none">表示しない</option></select></label>
               <label>オーブ<select class="transit-date-input" id="lifeOrb"><option value="1">1°以内</option><option value="3" selected>3°以内</option><option value="5">5°以内</option></select></label>
             </div>
             <div class="chart-wrap"><canvas id="lifeChart"></canvas></div>
+            <div id="lifeTri" hidden></div>
             <details id="lifeSrBox"><summary id="lifeSrHead"></summary>
               <div class="life-btns"><button type="button" class="nav-btn" id="lifeSrPrev">← 前の年</button><button type="button" class="nav-btn" id="lifeSrNext">次の年 →</button><button type="button" class="nav-btn" id="lifeSrNow">この年に戻す</button></div>
               <div class="chart-wrap"><canvas id="lifeSrChart"></canvas></div>
@@ -806,7 +811,7 @@ function elSpan(si,text){return`<span class="${ELEMENT_CLS[si%4]}">${text}</span
 const PNAMES={Sun:'太陽',Moon:'月',Mercury:'水星',Venus:'金星',Mars:'火星',Jupiter:'木星',Saturn:'土星',Uranus:'天王星',Neptune:'海王星',Pluto:'冥王星'};
 const PSYM={Sun:'☉',Moon:'☽',Mercury:'☿',Venus:'♀',Mars:'♂',Jupiter:'♃',Saturn:'♄',Uranus:'♅',Neptune:'♆',Pluto:'♇'};
 const NATAL_COL={Sun:'#b8860b',Moon:'#3a5080',Mercury:'#2a6040',Venus:'#8a3060',Mars:'#8a1a1a',Jupiter:'#6a4010',Saturn:'#4a4a20',Uranus:'#1a4a6a',Neptune:'#2a2a8a',Pluto:'#4a1a4a'};
-const TRANSIT_COL='#0a8a3a';
+const TRANSIT_COL='#0a8a3a',SOLAR_COL='#b0187a';
 const PLANETS=['Sun','Moon','Mercury','Venus','Mars','Jupiter','Saturn','Uranus','Neptune','Pluto'];
 const CITIES={
   'sapporo':[43.0618,141.3545],'札幌':[43.0618,141.3545],
@@ -1206,8 +1211,10 @@ function drawChart(canvas,pos,houses,todayPos,size,single,lines){
   canvas.style.width=canvas.style.height=size+'px';
   const ctx=canvas.getContext('2d');
   ctx.setTransform(canvas.width/B,0,0,canvas.width/B,0,0);
-  const[OUT,ZO,ZI,AR]=single?[352,352,304,226]:[362,290,246,168],HC=34;
-  const INK='#111827',CYAN='#d2fbfb',CREAM='#fffdf0',PALE='#ecfbfd';
+  // 三重円：lines.mid={pos,jd,houses,label}をネイタルとトランジットの間に描く。MIDはその境目
+  const mid=lines&&lines.mid,MID=302;
+  const[OUT,ZO,ZI,AR]=single?[352,352,304,226]:mid?[366,238,200,122]:[362,290,246,168],HC=34;
+  const INK='#111827',CYAN='#d2fbfb',CREAM='#fffdf0',PALE='#ecfbfd',ROSE='#fdeef7';
   const pt=(deg,r)=>{const a=(180-(deg-houses[0]))*Math.PI/180;return[C+r*Math.cos(a),C+r*Math.sin(a)];};
   const line=(d1,r1,d2,r2,col,w)=>{ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(...pt(d1,r1));ctx.lineTo(...pt(d2,r2));ctx.stroke();};
   const disc=(r,col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.arc(C,C,r,0,Math.PI*2);ctx.fill();};
@@ -1217,7 +1224,7 @@ function drawChart(canvas,pos,houses,todayPos,size,single,lines){
     ctx.fillStyle=col;ctx.fillText(t,x,y);};
 
   ctx.fillStyle='#fff';ctx.fillRect(0,0,B,B);
-  disc(OUT,CYAN);disc(ZO,CREAM);disc(ZI,PALE);disc(AR,CREAM);
+  disc(OUT,CYAN);if(mid){disc(MID,ROSE);ring(MID,INK,1);}disc(ZO,CREAM);disc(ZI,PALE);disc(AR,CREAM);
 
   // 選択中のハウス
   if(sel){
@@ -1262,6 +1269,8 @@ function drawChart(canvas,pos,houses,todayPos,size,single,lines){
   };
   if(mode==='nn'||mode==='both')for(let i=0;i<PLANETS.length;i++)for(let j=i+1;j<PLANETS.length;j++)aspLine(pos[PLANETS[i]],pos[PLANETS[j]],single?single.orb:8);
   if(todayPos&&(mode==='tn'||mode==='both'))PLANETS.forEach(t=>PLANETS.forEach(n=>aspLine(todayPos[t],pos[n],maxOrb)));
+  if(mid&&mode==='ts'&&todayPos)PLANETS.forEach(t=>PLANETS.forEach(n=>aspLine(todayPos[t],mid.pos[n],maxOrb)));
+  if(mid&&mode==='sn')PLANETS.forEach(t=>PLANETS.forEach(n=>aspLine(mid.pos[t],pos[n],maxOrb)));
   ring(AR,INK,1);
   for(let i=0;i<12;i++){
     const span=(houses[(i+1)%12]-houses[i]+360)%360,[x,y]=pt(houses[i]+span/2,HC+15);
@@ -1286,13 +1295,21 @@ function drawChart(canvas,pos,houses,todayPos,size,single,lines){
       [halo,null].forEach(hl=>{text(dt,x0+dw/2,y,df,col,hl);text(mt,x0+dw+1+mw/2,y-4,mf,col,hl);});
     });
   };
-  planets(pos,single?8:10,ZI,-1,ZI-24,ZI-56,INK,PALE,single?single.jd:CD.jd,true);
-  if(todayPos)planets(todayPos,7,ZO,1,315,344,TRANSIT_COL,CYAN,getTransitJD(),mode==='tn'||mode==='both');
+  planets(pos,single?8:mid?12:10,ZI,-1,ZI-24,ZI-56,INK,PALE,single?single.jd:CD.jd,true);
+  if(mid){
+    if(mid.houses)[[0,'AC'],[9,'MC'],[6,'DC'],[3,'IC']].forEach(([i,ax])=>{
+      const h=mid.houses[i];ctx.setLineDash([5,4]);line(h,ZO,h,MID,SOLAR_COL,2);ctx.setLineDash([]);
+      const[x,y]=pt(h,MID-8);text(ax,x,y,'bold 12px sans-serif',SOLAR_COL,ROSE);
+    });
+    planets(mid.pos,8,ZO,1,ZO+22,ZO+46,SOLAR_COL,ROSE,mid.jd,mode==='ts'||mode==='sn');
+  }
+  if(todayPos)planets(todayPos,7,mid?MID:ZO,1,mid?MID+22:315,mid?MID+47:344,TRANSIT_COL,CYAN,getTransitJD(),mode==='tn'||mode==='both'||mode==='ts');
 
   // 四隅の見出し（保存した画像だけでも日時がわかるように）
   const corner=(x,align,l1,l2,col)=>{ctx.textAlign=align;ctx.textBaseline='top';ctx.fillStyle=col;ctx.font='bold 13px sans-serif';ctx.fillText(l1,x,8);ctx.font='13px sans-serif';l2.forEach((t,i)=>ctx.fillText(t,x,26+i*17));};
   if(single){corner(8,'left',single.left[0],single.left[1],INK);corner(B-8,'right',single.right[0],single.right[1],INK);return;}
   if(CD)corner(8,'left','内側 ネイタル',[CD.birthDate.replace(/-/g,'/'),CD.solarHouse?'時刻不明':CD.birthTime],INK);
+  if(mid){ctx.textAlign='left';ctx.textBaseline='top';ctx.fillStyle=SOLAR_COL;mid.label.forEach((t,i)=>{ctx.font=(i?'':'bold ')+'13px sans-serif';ctx.fillText(t,8,B-8-17*(mid.label.length-i));});}
   if(todayPos)corner(B-8,'right','外側 トランジット',[document.getElementById('transitDate').value.replace(/-/g,'/'),document.getElementById('transitTime').value],TRANSIT_COL);
 }
 
@@ -2344,13 +2361,13 @@ function renderComparison(){
 }
 document.getElementById('compareBtn').addEventListener('click',renderComparison);
 </script>
-<script src="./sky-events.js?v=15.0"></script>
+<script src="./sky-events.js?v=15.1"></script>
 <script src="./journal-store.js"></script>
 <script src="./economic-events-data.js"></script>
 <script src="./market-data.js"></script>
 <script src="./calendar-ui.js"></script>
 <script src="./mundane.js"></script>
-<script src="./chiron-data.js?v=15.0"></script>
-<script src="./life-timeline.js?v=15.0"></script>
+<script src="./chiron-data.js?v=15.1"></script>
+<script src="./life-timeline.js?v=15.1"></script>
 </body>
 </html>

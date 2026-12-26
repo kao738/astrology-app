@@ -73,7 +73,7 @@ const LifeTimeline = (() => {
 
   // ---- 保存 ----
   function loadAll(){ try{ const o = JSON.parse(localStorage.getItem(KEY)); return o&&typeof o==='object'&&!Array.isArray(o) ? o : {}; }catch{ return {}; } }
-  const blank = () => ({path:'univ',range:0,cycles:true,houses:false,points:false,sr:true,rMars:true,rVenus:false,rMercury:false,rMoon:false,homes:[],overrides:{},custom:[]});
+  const blank = () => ({path:'univ',range:0,cycles:true,houses:false,points:false,wheel:'bi',sr:true,rMars:true,rVenus:false,rMercury:false,rMoon:false,homes:[],overrides:{},custom:[]});
   const data = () => ({...blank(),...loadAll()[CD.birthDate]});
   function save(patch){
     const all = loadAll(); all[CD.birthDate] = {...data(),...patch};
@@ -429,17 +429,64 @@ const LifeTimeline = (() => {
     return out;
   }
   function drawWheel(tp){
+    const S = data().wheel==='tri' ? solar(yearOf(current(),getTransitJD())) : null;
     const w = $('lifeDetail').clientWidth-28;
-    drawChart($('lifeChart'),CD.pos,CD.houses,tp,Math.max(260,Math.min(640,w)),null,{mode:st.lines,orb:st.orb});
+    drawChart($('lifeChart'),CD.pos,CD.houses,tp,Math.max(260,Math.min(S?760:640,w)),null,{mode:st.lines,orb:st.orb,mid:S&&{pos:S.pos,jd:S.jd,houses:S.houses,
+      label:['中央 ソーラーリターン',S.n?`${S.n}歳の1年`:'生まれた年（ネイタルと同じ）',dayText(S.jd),...(CD.solarHouse?[]:[S.home.name])]}});
+  }
+
+  // ---- 三重円：ネイタル（N）× ソーラーリターン（S）× トランジット（T） ----
+  // 図に出ている日時が入る年。できごとから動かした時は、動かした先の年になる
+  const yearOf = (e,jd) => Math.max(0,(e.sr&&Math.abs(jd-e.jd)<0.001?e.sr:solarIndex(jd+0.001))+st.srOff);
+  // S側の点。太陽は毎年ネイタルと同じ位置なので外す
+  const solarPoints = S => { const o = {...S.pos}; delete o.Sun; if(CD.solarHouse) delete o.Moon; else{ o.AC = S.houses[0]; o.MC = S.houses[9]; } return o; };
+  function pairs(A,B,orb,skip){
+    const out = [];
+    Object.keys(A).forEach(a => Object.keys(B).forEach(b => MAJOR_ASPECTS.forEach(asp => {
+      const o = Math.abs(diffAbs(A[a],B[b])-asp.ang); if(o<=orb(a)&&!(skip&&skip(a,b,asp))) out.push({a,b,asp,o});
+    })));
+    return out.sort((x,y) => x.o-y.o);
+  }
+  function triple(S,jd,planets){
+    const N = natalPoints(), P = solarPoints(S), T = Object.fromEntries(planets.map(p => [p,calcPlanet(p,jd)]));
+    if(CD.solarHouse) delete N.Moon;
+    // 土星より遠い天体は1年でほとんど動かないので、自分自身との0°は重なりに数えない
+    const ts = pairs(T,P,orbOf,(a,b,x) => a===b&&x.ang===0&&SLOW.indexOf(a)>0), sn = pairs(P,N,() => 3), tn = pairs(T,N,orbOf), all = [];
+    ts.forEach(x => sn.filter(y => y.a===x.b).forEach(y => { const z = tn.find(q => q.a===x.a&&q.b===y.b); if(z) all.push({t:x.a,s:x.b,n:y.b,ts:x,sn:y,tn:z,o:Math.max(x.o,y.o,z.o)}); }));
+    return {ts,sn,all:all.sort((a,b) => a.o-b.o)};
+  }
+  // その1年のふだんの重なりの数（1週間おき52日の平均と範囲）。できごとの日が特別かどうかを比べるため
+  const _usual = {};
+  function usual(S,planets){
+    const k = [CD.jd,CD.houses[0],S.n,S.home.lat,S.home.lon,planets.join('')].join();
+    if(_usual[k]) return _usual[k];
+    const v = Array.from({length:52},(_,i) => triple(S,S.jd+3.5+i*7,planets).all.length);
+    return _usual[k] = {avg:v.reduce((a,b) => a+b)/52,min:Math.min(...v),max:Math.max(...v),v};
+  }
+  function renderTriple(e,jd){
+    const on = data().wheel==='tri'; $('lifeTri').hidden = !on; if(!on) return;
+    const n = yearOf(e,jd), S = solar(n), same = Math.abs(jd-S.jd)<0.01, R = triple(S,jd,usable(e));
+    const pair = (x,f,g) => `<span class="abadge a-${x.asp.cls}">${f} ${nName(x.a)} ${x.asp.sym} ${g} ${nName(x.b)}</span> ${x.o.toFixed(1)}°`;
+    const list = (L,f,g,none) => L.length ? `<div class="hcard-p life-pairs">${L.slice(0,12).map(x => `<span>${pair(x,f,g)}</span>`).join('')}${L.length>12?`<small>ほか${L.length-12}件</small>`:''}</div>` : `<div class="hcard-p">${none}</div>`;
+    let html = '<p class="m-msg">T＝トランジット、S＝その年のソーラーリターン、N＝ネイタル。上の日時を動かすと、その年の中でいつ重なるかを探せます。</p>';
+    if(!n) html += '<div class="hcard-p">最初の誕生日までは、ソーラーリターン図がネイタル図と同じです。</div>';
+    else{
+      html += '<h4 class="t">3つが重なる所（ずれの小さい順）</h4>'+(same?'':(u => `<div class="hcard-p">この日時は <b>${R.all.length}件</b>。この1年のふだんの日は平均${u.avg.toFixed(1)}件（${u.min}〜${u.max}件）${R.all.length>u.max*0.999&&u.max>u.min?'で、1年の中でも特に多い時です':''}。<small>重なりはふだんの日にも起きます。平均との差と、ずれの小ささを見てください。</small></div>`)(usual(S,usable(e))))+(same?'<div class="hcard-p">ソーラーリターンの瞬間なので、中央と外側は同じ位置です。できごとを選ぶか、上の日時を進めると見られます。</div>'
+        : R.all.length ? R.all.slice(0,8).map(x => `<div class="hcard-p life-hit"><b>T ${nName(x.t)} × S ${nName(x.s)} × N ${nName(x.n)}</b>　ずれ最大${x.o.toFixed(1)}°<div class="life-pairs"><span>${pair(x.ts,'T','S')}</span><span>${pair(x.sn,'S','N')}</span><span>${pair(x.tn,'T','N')}</span></div></div>`).join('')+(R.all.length>8?`<div class="hcard-p"><small>ほか${R.all.length-8}件</small></div>`:'')
+        : '<div class="hcard-p">この日時には、3つが同時に重なる所はありません。</div>');
+      if(!same) html += '<h4 class="t">トランジット → ソーラーリターン（その年のテーマが動く時）</h4>'+list(R.ts,'T','S','狭いオーブで重なるアスペクトはありません。');
+      html += '<h4 class="t">ソーラーリターン → ネイタル（その1年を通した重なり・3°以内）</h4>'+list(R.sn,'S','N','3°以内のアスペクトはありません。');
+    }
+    $('lifeTri').innerHTML = html;
   }
   // できごとが入っている「誕生日からの1年」のソーラーリターン図
   function renderSolar(e){
-    const n0 = e.sr||solarIndex(e.jd), n = Math.max(0,n0+st.srOff), S = solar(n), next = solarJD(n+1), H = homes();
+    const at = getTransitJD()||e.jd, stay = Math.abs(at-e.jd)<0.001, n = yearOf(e,at), S = solar(n), next = solarJD(n+1), H = homes();
     const time = jd => `${dayText(jd)}${CD.solarHouse?'ごろ':' '+jdToLocalHM(jd,9)}`;
     $('lifeSrHead').textContent = `${st.srOff?'':'この年の'}ソーラーリターン（${n}歳の1年）：${solarText(S)}`;
     let html = `<div class="hcard-p">${n?time(S.jd):'生まれた瞬間（ネイタル図と同じ）'} から ${dayText(next)} まで</div>`;
     const sp = e.sky||e.id==='birth' ? 0 : e.date.t ? 0 : SPREAD[e.date.prec];
-    if(!st.srOff&&sp&&(next-e.jd<sp||(n&&e.jd-S.jd<sp))) html += '<div class="hcard-p"><small>できごとの時期に幅があり、誕生日の前後どちらの年に入るか決めきれません。前後の年も見比べてください。</small></div>';
+    if(stay&&!st.srOff&&sp&&(next-e.jd<sp||(n&&e.jd-S.jd<sp))) html += '<div class="hcard-p"><small>できごとの時期に幅があり、誕生日の前後どちらの年に入るか決めきれません。前後の年も見比べてください。</small></div>';
     if(S.houses){
       const sh = planetHouse(S.pos.Sun,S.houses), mh = planetHouse(S.pos.Moon,S.houses), ah = planetHouse(S.houses[0],CD.houses);
       const row = (t,h) => `<div class="hcard-p"><b>${t}</b><small>${HOUSE_INFO[h-1][0]}：${HOUSE_INFO[h-1][1]}</small></div>`;
@@ -490,8 +537,11 @@ const LifeTimeline = (() => {
     $('lifePasses').innerHTML = e.passes&&e.passes.length>1 ? '逆行で行き来するため複数回：'+e.passes.map(j => `<button type="button" class="nav-btn" data-pass="${j}">${dayText(j)}</button>`).join(' ') : '';
     $('lifeEdit').hidden = !own; $('lifeDel').hidden = !own||e.id==='birth'; $('lifeReset').hidden = !(e.auto&&e.changed);
     $('lifeDel').textContent = e.auto ? 'この項目を隠す' : '削除';
+    const tri = data().wheel==='tri'; $('lifeWheel').value = tri?'tri':'bi';
+    ['ts','sn'].forEach(v => { const o = $('lifeLines').querySelector(`[value=${v}]`); o.hidden = o.disabled = !tri; });
+    if(!tri&&/^(ts|sn)$/.test(st.lines)) st.lines = 'tn'; $('lifeLines').value = st.lines;
     drawWheel(tp||getTodayPos());
-    renderSolar(e); renderReturns(e,jd);
+    renderTriple(e,jd); renderSolar(e); renderReturns(e,jd);
     if(e.id==='birth'&&!moved){ $('lifeContacts').innerHTML = '<div class="hcard-p">生まれた瞬間なので、内側と外側の天体は同じ位置です。</div>'; }
     else{
       const use = usable(e), list = contacts(jd,use), skip = PLANETS.filter(p => !use.includes(p));
@@ -626,6 +676,8 @@ const LifeTimeline = (() => {
     $('lifeReset').addEventListener('click',() => { const id = st.sel, o = {...data().overrides}; delete o[id]; if(save({overrides:o})){ msg('初期値に戻しました。'); render(); select(id); } });
     $('lifeUndo').addEventListener('click',() => { const u = st.undo; if(u&&u.who===CD.birthDate&&save({overrides:u.overrides,custom:u.custom})) msg('元に戻しました。'); st.undo = null; render(); });
     $('lifeHidden').addEventListener('click',() => { const o = Object.fromEntries(Object.entries(data().overrides).map(([k,v]) => [k,{...v}])); Object.keys(o).forEach(k => { delete o[k].hidden; if(!Object.keys(o[k]).length) delete o[k]; }); if(save({overrides:o})) msg('隠した項目を戻しました。'); render(); });
+    $('lifeLines').insertAdjacentHTML('beforeend','<option value="ts">トランジット → ソーラーリターン</option><option value="sn">ソーラーリターン → ネイタル</option>');
+    $('lifeWheel').addEventListener('change',e => { save({wheel:e.target.value}); renderDetail(); });
     $('lifeLines').addEventListener('change',e => { st.lines = e.target.value; renderDetail(); });
     $('lifeOrb').addEventListener('change',e => { st.orb = Number(e.target.value); renderDetail(); });
     const cities = Object.keys(CITIES).filter(k => !/^[a-z ]+$/.test(k)); $('lifeCities').innerHTML = cities.map(c => `<option value="${c}">`).join('');
@@ -641,5 +693,5 @@ const LifeTimeline = (() => {
     window.addEventListener('resize',() => { if(CD&&$('pane-life').classList.contains('active')&&current()){ drawWheel(getTodayPos()); renderSolar(current()); } });
   })();
 
-  return {solar,solarJD,solarIndex,around,onUpdate,parseLine,events,crossings,skyRows,contacts,select,state:st,get scan(){return scan;}};
+  return {triple,usual,solar,solarJD,solarIndex,around,onUpdate,parseLine,events,crossings,skyRows,contacts,select,state:st,get scan(){return scan;}};
 })();
