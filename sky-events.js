@@ -434,6 +434,6 @@ const SkyEvents = (() => {
     getAspectWithOrb, findTransitAspectExactJD, jdFromDate,
     scanAspectEvents, scanIngressEvents, scanStationEvents,
     scanMoonPhaseEvents, scanEclipseEvents, scanNodeEvents, scanCompositeEvents,
-    getAllEvents,
+    getAllEvents, calcMeanNodeLon,
   };
 })();

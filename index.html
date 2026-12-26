@@ -261,6 +261,15 @@
 .life-row { display: flex; gap: 8px; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid rgba(26,42,74,0.08); padding: 9px 10px; cursor: pointer; font-family: sans-serif; color: var(--text); }
 .life-row:hover { background: rgba(26,42,74,0.04); }
 .life-row.sky { background: #fbf8ee; }
+.life-row.sr { background: #eef4fb; border-top: 2px solid rgba(26,42,74,0.25); }
+.life-row.sr .life-title { font-size: 12.5px; }
+#lifeSrBox { margin: 12px 0; padding: 10px 12px; background: #eef4fb; border-radius: 8px; }
+#lifeRetBox { margin: 12px 0; }
+.life-hit { background: #fff3c4; box-shadow: inset 4px 0 0 var(--gold); padding-left: 10px; }
+#lifeSrHead, .life-sum { cursor: pointer; font-family: sans-serif; font-size: 13px; font-weight: 700; line-height: 1.6; color: var(--navy); }
+#lifeSrInput { flex: 1 1 160px; width: auto; min-width: 0; font-size: 16px; }
+.life-home { display: inline-block; font-family: sans-serif; font-size: 12px; background: #fff; border-radius: 4px; padding: 3px 8px; margin: 2px 0; }
+.life-home button { border: none; background: none; cursor: pointer; font-size: 14px; padding: 2px 6px; color: var(--muted); }
 .life-row.active { background: #fff3c4; box-shadow: inset 4px 0 0 var(--gold); }
 .life-age { width: 42px; flex-shrink: 0; font-size: 13px; font-weight: 700; color: var(--gold); }
 .life-body { min-width: 0; flex: 1; }
@@ -463,7 +472,12 @@
         <div class="eph-field"><label class="form-label" for="lifePath">学歴</label><select class="transit-date-input" id="lifePath"></select></div>
         <div class="eph-field"><label class="form-label" for="lifeRange">期間</label><select class="transit-date-input" id="lifeRange"><option value="0">今まで</option><option value="10">10年後まで</option><option value="20">20年後まで</option></select></div>
         <div class="life-checks">
-          <label><input type="checkbox" id="life-cycles"> 天体の節目（土星回帰など）</label>
+          <label><input type="checkbox" id="life-sr"> ソーラーリターン（毎年の誕生日）</label>
+          <label><input type="checkbox" id="life-cycles"> 木星・土星・天王星・キロン・ドラゴンヘッドの節目</label>
+          <label><input type="checkbox" id="life-rMars"> 火星リターン</label>
+          <label><input type="checkbox" id="life-rVenus"> 金星リターン</label>
+          <label><input type="checkbox" id="life-rMercury"> 水星リターン</label>
+          <label><input type="checkbox" id="life-rMoon"> 月リターン（毎月）</label>
           <label><input type="checkbox" id="life-houses"> 土星〜冥王星のハウス移動</label>
           <label><input type="checkbox" id="life-points"> 太陽・月・AC・MCへの接触</label>
         </div>
@@ -508,6 +522,16 @@
               <label>オーブ<select class="transit-date-input" id="lifeOrb"><option value="1">1°以内</option><option value="3" selected>3°以内</option><option value="5">5°以内</option></select></label>
             </div>
             <div class="chart-wrap"><canvas id="lifeChart"></canvas></div>
+            <details id="lifeSrBox"><summary id="lifeSrHead"></summary>
+              <div class="life-btns"><button type="button" class="nav-btn" id="lifeSrPrev">← 前の年</button><button type="button" class="nav-btn" id="lifeSrNext">次の年 →</button><button type="button" class="nav-btn" id="lifeSrNow">この年に戻す</button></div>
+              <div class="chart-wrap"><canvas id="lifeSrChart"></canvas></div>
+              <div id="lifeSrText"></div>
+              <form id="lifeSrPlace"><label class="life-lbl" for="lifeSrInput" id="lifeSrPlaceLabel"></label>
+                <div class="life-btns"><input class="form-input" type="text" id="lifeSrInput" list="lifeCities" maxlength="40"><datalist id="lifeCities"></datalist><button class="today-btn">この場所で計算</button></div>
+                <p id="lifeSrHomes"></p></form>
+              <p class="m-msg" id="lifeSrMsg" role="status"></p>
+            </details>
+            <details id="lifeRetBox" open><summary class="life-sum">この時のリターン周期（月〜冥王星・キロン）</summary><p class="m-msg">黄色はリターンの前後（月1日、水星・金星・太陽14日、火星30日、木星・ドラゴンヘッド90日、土星・キロン・天王星180日以内）。</p><div id="lifeReturns"></div></details>
             <h4 class="t">ネイタルへのアスペクト（強い順）</h4><div id="lifeContacts"></div>
             <h4 class="t">ゆっくり動く天体がいたハウス</h4><div id="lifeHouses"></div>
             <h4 class="t">空全体の動き（食は前後30日、星座移動は前後60日）</h4><div id="lifeSky"></div>
@@ -1304,7 +1328,7 @@ async function calculate(){
   const tz=birthTz(lat,lon),jd=toJD(y,mo,d,h,mi,tz);
   const pos={};PLANETS.forEach(p=>pos[p]=calcPlanet(p,jd));
   const houses=useSolar?calcSolarHouses(pos.Sun):calcHouses(jd,lat,lon);
-  CD={pos,houses,jd,birthDate:dateStr,birthTime:timeStr,birthPlace:place,solarHouse:useSolar};
+  CD={pos,houses,jd,birthDate:dateStr,birthTime:timeStr,birthPlace:place,lat,lon,solarHouse:useSolar};
   document.getElementById('results').style.display='block';
   renderAll();
   document.getElementById('results').scrollIntoView({behavior:'smooth',block:'start'});
@@ -2320,12 +2344,13 @@ function renderComparison(){
 }
 document.getElementById('compareBtn').addEventListener('click',renderComparison);
 </script>
-<script src="./sky-events.js"></script>
+<script src="./sky-events.js?v=15.0"></script>
 <script src="./journal-store.js"></script>
 <script src="./economic-events-data.js"></script>
 <script src="./market-data.js"></script>
 <script src="./calendar-ui.js"></script>
 <script src="./mundane.js"></script>
-<script src="./life-timeline.js"></script>
+<script src="./chiron-data.js?v=15.0"></script>
+<script src="./life-timeline.js?v=15.0"></script>
 </body>
 </html>
